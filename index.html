@@ -329,6 +329,14 @@ td .robot{width:40px;height:40px;display:block}
 .top10.cerrado + .abrir-top{display:flex}
 @media (min-width:1100px){.con-top .mesa,.con-top .mapa,.con-top .centro{margin-left:max(220px,calc((100% - 1000px)/2))}}
 
+/* Toque visual */
+.mesa{border-top:10px solid var(--tema,var(--azul));background:#fff;background-image:radial-gradient(circle at 100% 0,color-mix(in srgb,var(--tema,#1d5fd1) 12%,transparent) 0 120px,transparent 121px)}
+.meta{background:#f7f9fd;background:color-mix(in srgb,var(--tema,#1d5fd1) 7%,#fff)}
+.bandeja{background:#eef3fb;background:color-mix(in srgb,var(--tema,#1d5fd1) 10%,#f4f7fc)}
+.pieza:hover{transform:translateY(-2px)}
+.confeti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:41}
+.confeti i{position:absolute;top:-20px;width:12px;height:18px;border-radius:3px;animation:cae linear forwards}
+@keyframes cae{to{transform:translateY(110vh) rotate(720deg)}}
 @keyframes tiembla{20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)}}
 @keyframes baila{from{transform:translateY(0) rotate(-4deg)}to{transform:translateY(-8px) rotate(4deg)}}
 @keyframes latido{from{transform:scale(.9)}to{transform:scale(1.1)}}

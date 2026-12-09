@@ -256,7 +256,7 @@ function pantallaNivel(n) {
   reloj.acum = 0; reloj.desde = null; celebrando = false;
   let errores = 0;
   app.innerHTML = `${barraHTML()}<div class="mapa">${LISTA.map((_, i) => `<i>${i + 1}</i>`).join('')}</div>
-    <main class="mesa"><div class="cabeza"><span class="tema" style="background:${T.c}">${T.i} ${esc(T.n)}</span><h1>${n}. ${esc(L.titulo)}</h1><button class="voz" type="button" aria-label="Escuchar instrucciones">🔊</button>${esPiar ? '<button class="saltar" type="button">⏭ Saltar</button>' : ''}</div><div class="reto"></div></main>`;
+    <main class="mesa" style="--tema:${T.c}"><div class="cabeza"><span class="tema" style="background:${T.c}">${T.i} ${esc(T.n)}</span><h1>${n}. ${esc(L.titulo)}</h1><button class="voz" type="button" aria-label="Escuchar instrucciones">🔊</button>${esPiar ? '<button class="saltar" type="button">⏭ Saltar</button>' : ''}</div><div class="reto"></div></main>`;
   app.querySelector('.voz').addEventListener('click', () => hablar(L.voz));
   if (esPiar) app.querySelector('.saltar').addEventListener('click', () => {
     if (celebrando) return;
@@ -316,7 +316,8 @@ function mostrarPremio(n, pri, rap, pts, saltado, total) {
     capa.querySelector('button').addEventListener('click', () => { capa.remove(); celebrando = false; claveActual = null; pintar(); });
     return;
   }
-  capa.innerHTML = `<div class="premio">${robotSVG(yo.robot)}<h2>¡Muy bien!</h2>
+  const conf = Array.from({ length: 28 }, (_, i) => `<i style="left:${(i * 37) % 100}%;background:${['#ff8a1f', '#2bb673', '#3a86ff', '#ffd23f', '#ef476f', '#8338ec'][i % 6]};animation-delay:${((i * 7) % 10) / 20}s;animation-duration:${1.4 + ((i * 13) % 10) / 10}s"></i>`).join('');
+  capa.innerHTML = `<div class="confeti">${conf}</div><div class="premio">${robotSVG(yo.robot)}<h2>¡Muy bien!</h2>
     <ul><li><span>⭐ Reto</span><span>+100</span></li>
     <li class="${pri ? 'extra' : ''}"><span>🎯 Primer intento</span><span>+${pri}</span></li>
     <li class="${rap ? 'extra' : ''}"><span>⚡ Rapidez</span><span>+${rap}</span></li>
