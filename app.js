@@ -163,7 +163,7 @@ function pintarAlumno() {
   if (pendiente && est === 'jugando') enviarPendiente();
 }
 
-let topAbierto = (() => { try { const v = localStorage.getItem('tallerRobots.top'); return v == null ? innerWidth >= 700 : v === '1'; } catch (e) { return innerWidth >= 700; } })();
+let topAbierto = (() => { try { const v = localStorage.getItem('tallerRobots.top'); return v == null ? innerWidth >= 1100 : v === '1'; } catch (e) { return innerWidth >= 1100; } })();
 function actualizarTop10(mostrar) {
   let t = document.getElementById('top10');
   document.body.classList.toggle('con-top', mostrar && topAbierto);
