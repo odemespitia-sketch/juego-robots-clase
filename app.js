@@ -51,7 +51,7 @@ async function cargar() {
   try {
     const [p, j] = await Promise.all([
       sb.from('partida').select('*').eq('id', 1).single(),
-      sb.from('jugadores').select('id,nombre,robot,nivel,puntos,primeros,detalle,actualizado'),
+      sb.from('jugadores').select('id,nombre,robot,grupo,ruta,nivel,puntos,primeros,saltados,detalle,actualizado'),
     ]);
     if (p.error || j.error) throw p.error || j.error;
     S.partida = p.data; S.jugadores = j.data; S.cargado = true; S.sinRed = false;
