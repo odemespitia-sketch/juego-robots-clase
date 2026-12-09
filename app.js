@@ -8,7 +8,7 @@ const linkAlumnos = location.origin + location.pathname;
 
 
 /* ---------- Íconos: cada emoji se cambia por su imagen SVG local, para que se vea igual en todos los equipos ---------- */
-const EMOJIS = new Set('1f330 1f331 1f333 1f34c 1f3a4 1f3a7 1f3af 1f3c1 1f3c6 1f41e 1f423 1f425 1f440 1f446 1f463 1f4a1 1f4bb 1f4cb 1f4ce 1f4da 1f4e6 1f4f7 1f4fa 1f50a 1f50b 1f50c 1f511 1f512 1f522 1f526 1f534 1f535 1f5a8 1f5b1 1f5c2 1f5d1 1f69a 1f7e1 1f7e2 1f916 1f944 1f947 1f948 1f949 1f95a 1f9e6 1f9e9 1f9f8 1f9f9 1fa81 1faa3 1faa8 1fab4 1fab5 23f3 23f8 23f9 23ed 2328 1f5a5 1f3a8 1f31f 1f3e0 2699 26a1 270b 270f 2b50'.split(' '));
+const EMOJIS = new Set('1f330 1f331 1f333 1f34c 1f3a4 1f3a7 1f3af 1f3c1 1f3c6 1f41e 1f423 1f425 1f440 1f446 1f463 1f4a1 1f4bb 1f4cb 1f4ce 1f4da 1f4e6 1f4f7 1f4fa 1f50a 1f50b 1f50c 1f511 1f512 1f522 1f526 1f534 1f535 1f5a8 1f5b1 1f5c2 1f5d1 1f69a 1f7e1 1f7e2 1f916 1f944 1f947 1f948 1f949 1f95a 1f9e6 1f9e9 1f9f8 1f9f9 1fa81 1faa3 1faa8 1fab4 1fab5 23f3 23f8 23f9 23ed 2328 1f5a5 1f3a8 1f31f 1f3e0 2699 23f1 1f3ae 26a1 270b 270f 2b50'.split(' '));
 const EMOJI_RE = /[\u{1F000}-\u{1FAFF}☀-➿⬀-⯿⏩-⏿]️?/gu;
 const SALTAR = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'INPUT', 'OPTION', 'TITLE']);
 function codigoEmoji(t) { return [...t].filter((c) => c !== '️').map((c) => c.codePointAt(0).toString(16)).join('-'); }
@@ -144,6 +144,7 @@ function pintarAlumno() {
     celebrando = false; const pr = document.querySelector('.capa .premio'); if (pr) pr.parentElement.remove();
   }
   if (clave !== claveActual && !celebrando) {
+    if (claveActual && claveActual.startsWith('completo') && window.cerrarMisionExtra) window.cerrarMisionExtra();
     claveActual = clave;
     if (clave === 'unirse') pantallaUnirse();
     else if (clave === 'espera') pantallaEspera();
@@ -155,6 +156,7 @@ function pintarAlumno() {
   if (clave === 'unirse') actualizarUnirse();
   if (clave === 'espera') actualizarEspera();
   if (clave === 'fin') pantallaFin();
+  if (clave.startsWith('completo')) actualizarCompleto();
   actualizarBarra();
   actualizarTop10(clave !== 'unirse' && clave !== 'fin');
   const enNivel = clave.startsWith('nivel-');
@@ -333,10 +335,26 @@ function capaPausa(si) {
   if (!si && c) c.remove();
 }
 
+// Misión extra de recompensa: se desbloquea con el 98% de los puntos posibles de la ruta.
+const UMBRAL_EXTRA = 0.98;
+const puntosMaxDe = (j) => maxDe(j) * 200;
 function pantallaCompleto() {
   const yo = yoFila();
-  app.innerHTML = `${barraHTML()}<div class="centro"><div class="tarjeta"><div class="icono" style="font-size:80px">🏆</div>${robotSVG(yo.robot, 'robot mi-bot')}<h1>¡Terminaste las ${maxDe(yo)} ${yo.ruta === 'piar' ? 'misiones' : 'niveles'}!</h1><p style="font-size:24px">Espera el ranking final ⏳</p></div></div>`;
-  actualizarBarra();
+  app.innerHTML = `${barraHTML()}<div class="centro"><div class="tarjeta"><div class="icono" style="font-size:80px">🏆</div>${robotSVG(yo.robot, 'robot mi-bot')}<h1>¡Terminaste las ${maxDe(yo)} ${yo.ruta === 'piar' ? 'misiones' : 'niveles'}!</h1><div id="extra"></div><p style="font-size:24px">Espera el ranking final ⏳</p></div></div>`;
+  actualizarBarra(); actualizarCompleto();
+}
+function actualizarCompleto() {
+  const caja = app.querySelector('#extra'), yo = yoFila(); if (!caja || !yo) return;
+  const pts = yo.puntos + (pendiente && !pendiente.saltado ? pendiente.pts : 0);
+  const gano = (() => { try { return localStorage.getItem('tallerRobots.insignia') === String(S.partida.ronda); } catch (e) { return false; } })();
+  const estado = gano ? 'gano' : pts >= Math.ceil(puntosMaxDe(yo) * UMBRAL_EXTRA) ? 'abierta' : 'no';
+  if (caja.dataset.estado === estado) return;
+  caja.dataset.estado = estado;
+  if (estado === 'no') { caja.innerHTML = ''; return; }
+  caja.innerHTML = estado === 'gano'
+    ? `<div class="insignia">🌟 Súper Programador</div><button class="grande retro-btn" type="button">🎮 Jugar otra vez</button>`
+    : `<p class="desbloqueo">🔓 ¡Desbloqueaste la misión secreta!</p><button class="grande retro-btn" type="button">🎮 Jugar</button>`;
+  caja.querySelector('button').addEventListener('click', () => window.abrirMisionExtra({ ronda: S.partida.ronda, sonar, hablar, alGanar: () => { caja.dataset.estado = ''; actualizarCompleto(); } }));
 }
 
 function rankingHTML(yoId) {
@@ -531,5 +549,6 @@ async function exportar() {
 /* Arranque */
 app.innerHTML = `<div class="cargando">${robotSVG(Math.floor(Math.random() * 18))}<br>Cargando el taller…</div>`;
 cargar();
+if (location.hash === '#mision-extra') window.abrirMisionExtra({ prueba: true, sonar, hablar, alCerrar: () => { history.replaceState(null, '', location.pathname); } });
 setTimeout(() => { if (!S.cargado) { S.sinRed = true; avisoRed(); } }, 10000);
 }
