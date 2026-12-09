@@ -1,1 +1,9 @@
-# juego-robots-clase
+# Taller de Robots
+
+Juego educativo de tecnología para primaria (6 a 8 años), multijugador en tiempo real.
+
+- Alumnos: el link principal de la página.
+- Docente: el mismo link terminado en `#docente`.
+- Proyector: el mismo link terminado en `#pantalla`.
+
+Los puntajes se guardan en Supabase. Las librerías de `lib/` son copias de supabase-js 2.119.1, SheetJS 0.18.5 y qrcode-generator 1.4.4.

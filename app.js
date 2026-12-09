@@ -1,0 +1,447 @@
+{
+const SB_URL = 'https://oikqntfdxzlpfbfqgyii.supabase.co';
+const SB_KEY = 'sb_publishable_WceYWxNmh4qtKmPe6tH13Q_IoeJVlJX';
+const LS_YO = 'tallerRobots.yo';
+const app = document.getElementById('app');
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const linkAlumnos = location.origin + location.pathname;
+
+let sb = null;
+try { sb = window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: false, autoRefreshToken: false } }); } catch (e) { console.error(e); }
+
+const S = { partida: { estado: 'espera', ronda: 0 }, jugadores: [], cargado: false, sinRed: false };
+const leerYo = () => { try { return JSON.parse(localStorage.getItem(LS_YO)); } catch (e) { return null; } };
+const guardarYo = (v) => { try { v ? localStorage.setItem(LS_YO, JSON.stringify(v)) : localStorage.removeItem(LS_YO); } catch (e) {} };
+let YO = leerYo();
+
+const orden = (a) => a.slice().sort((x, y) => y.puntos - x.puntos || y.nivel - x.nivel || new Date(x.actualizado) - new Date(y.actualizado));
+
+/* ---------- Red ---------- */
+let cargando = false, otraVez = false;
+async function cargar() {
+  if (!sb) return;
+  if (cargando) { otraVez = true; return; }
+  cargando = true;
+  try {
+    const [p, j] = await Promise.all([
+      sb.from('partida').select('*').eq('id', 1).single(),
+      sb.from('jugadores').select('id,nombre,robot,nivel,puntos,primeros,detalle,actualizado'),
+    ]);
+    if (p.error || j.error) throw p.error || j.error;
+    S.partida = p.data; S.jugadores = j.data; S.cargado = true; S.sinRed = false;
+  } catch (e) { console.warn(e); S.sinRed = true; }
+  cargando = false;
+  pintar();
+  if (otraVez) { otraVez = false; cargar(); }
+}
+let tCarga;
+const pedir = () => { clearTimeout(tCarga); tCarga = setTimeout(cargar, 200); };
+if (sb) {
+  sb.channel('taller')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'jugadores' }, pedir)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'partida' }, pedir)
+    .subscribe();
+}
+setInterval(cargar, 5000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) cargar(); });
+
+const errorTexto = (e) => (e && (e.message || e.details || '')) + '';
+
+/* ---------- Sonidos ---------- */
+let actx = null;
+function sonar(tipo) {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const notas = { bien: [[660, 0], [880, 0.09]], mal: [[180, 0], [150, 0.12]], clic: [[520, 0]], paso: [[400, 0]], gana: [[523, 0], [659, 0.1], [784, 0.2], [1046, 0.3]] }[tipo] || [];
+    notas.forEach(([f, t]) => {
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = tipo === 'mal' ? 'square' : 'triangle'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, actx.currentTime + t); g.gain.exponentialRampToValueAtTime(0.18, actx.currentTime + t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + t + (tipo === 'paso' || tipo === 'clic' ? 0.08 : 0.2));
+      o.connect(g).connect(actx.destination); o.start(actx.currentTime + t); o.stop(actx.currentTime + t + 0.25);
+    });
+  } catch (e) {}
+}
+function hablar(txt) {
+  try { const u = new SpeechSynthesisUtterance(txt); u.lang = 'es-ES'; u.rate = 0.95; const v = speechSynthesis.getVoices().find((v) => v.lang && v.lang.startsWith('es')); if (v) u.voice = v; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {}
+}
+
+/* ---------- Router ---------- */
+const vista = () => (location.hash === '#docente' ? 'docente' : location.hash === '#pantalla' ? 'pantalla' : 'alumno');
+window.addEventListener('hashchange', () => { claveActual = null; pintar(); });
+let claveActual = null;
+
+function pintar() {
+  avisoRed();
+  if (!sb) { app.innerHTML = `<div class="centro"><h1>No se pudo cargar</h1><p>Revisa el internet y recarga la página.</p></div>`; return; }
+  if (!S.cargado) return;
+  const v = vista();
+  if (v === 'docente') return pintarDocente();
+  if (v === 'pantalla') return pintarPantalla();
+  pintarAlumno();
+}
+function avisoRed() {
+  let a = document.querySelector('.aviso-red');
+  if (S.sinRed && !a) { a = document.createElement('div'); a.className = 'aviso-red'; a.textContent = 'Sin conexión… reintentando'; document.body.appendChild(a); }
+  if (!S.sinRed && a) a.remove();
+}
+
+/* =================== ALUMNO =================== */
+let pendiente = null; // { n, pts, pri } nivel resuelto esperando guardarse
+let rondaVista = null;
+let robotElegido = null;
+let celebrando = false;
+const reloj = { acum: 0, desde: null };
+const relojCorre = (si) => { if (si && reloj.desde == null) reloj.desde = Date.now(); if (!si && reloj.desde != null) { reloj.acum += Date.now() - reloj.desde; reloj.desde = null; } };
+const segundos = () => (reloj.acum + (reloj.desde != null ? Date.now() - reloj.desde : 0)) / 1000;
+
+function yoFila() { return YO && S.jugadores.find((j) => j.id === YO.id); }
+
+function pintarAlumno() {
+  const est = S.partida.estado;
+  if (rondaVista !== null && rondaVista !== S.partida.ronda) pendiente = null;
+  rondaVista = S.partida.ronda;
+  let yo = yoFila();
+  if (YO && !yo) { YO = null; guardarYo(null); pendiente = null; }
+  let clave;
+  const nivelHecho = yo ? Math.max(yo.nivel, pendiente ? pendiente.n : 0) : 0;
+  if (!yo) clave = est === 'fin' ? 'fin' : 'unirse';
+  else if (est === 'fin') clave = 'fin';
+  else if (est === 'espera') clave = 'espera';
+  else if (nivelHecho >= 20) clave = 'completo';
+  else clave = 'nivel-' + (nivelHecho + 1);
+
+  if (celebrando && !(clave.startsWith('nivel-') || clave === 'completo')) {
+    celebrando = false; const pr = document.querySelector('.capa .premio'); if (pr) pr.parentElement.remove();
+  }
+  if (clave !== claveActual && !celebrando) {
+    claveActual = clave;
+    if (clave === 'unirse') pantallaUnirse();
+    else if (clave === 'espera') pantallaEspera();
+    else if (clave === 'fin') pantallaFin();
+    else if (clave === 'completo') pantallaCompleto();
+    else pantallaNivel(nivelHecho + 1);
+  }
+  // Actualizaciones en vivo sin reconstruir
+  if (clave === 'unirse') actualizarUnirse();
+  if (clave === 'espera') actualizarEspera();
+  if (clave === 'fin') pantallaFin();
+  actualizarBarra();
+  const enNivel = clave.startsWith('nivel-');
+  capaPausa(est === 'pausa' && (enNivel || clave === 'completo'));
+  relojCorre(enNivel && est === 'jugando' && !celebrando);
+  if (pendiente && est === 'jugando') enviarPendiente();
+}
+
+function barraHTML() {
+  return `<header class="barra"><div class="yo"></div><div class="podio"></div></header>`;
+}
+function actualizarBarra() {
+  const yo = yoFila();
+  const b = app.querySelector('.barra'); if (!b || !yo) return;
+  const puntos = yo.puntos + (pendiente && pendiente.n > yo.nivel ? pendiente.pts : 0);
+  b.querySelector('.yo').innerHTML = `${robotSVG(yo.robot)}<span>${esc(yo.nombre)}</span><span class="pts">${puntos} pts</span>`;
+  const top = orden(S.jugadores).slice(0, 3);
+  b.querySelector('.podio').innerHTML = `<span class="titulo">Top 3</span>` + top.map((j, i) => `<div class="p ${j.id === yo.id ? 'soy' : ''}"><span class="m">${['🥇', '🥈', '🥉'][i]}</span>${robotSVG(j.robot)}<span class="nm">${esc(j.nombre)}</span><b>${j.puntos}</b></div>`).join('');
+  const mapa = app.querySelector('.mapa');
+  if (mapa) { const hechos = Math.max(yo.nivel, pendiente ? pendiente.n : 0); mapa.querySelectorAll('i').forEach((el, i) => { el.className = i < hechos ? 'hecho' : i === hechos ? 'ahora' : ''; }); }
+}
+
+function pantallaUnirse() {
+  const est = S.partida.estado;
+  app.innerHTML = `<div class="centro">
+    <h1>Taller de Robots</h1>
+    <div class="tarjeta entrada">
+      <label for="nombre" style="font-size:22px;font-weight:800">✏️ Tu nombre</label>
+      <input id="nombre" class="nombre" maxlength="20" autocomplete="off" placeholder="Nombre">
+      <div style="font-size:22px;font-weight:800">🤖 Elige tu robot</div>
+      <div class="robots">${ROBOTS.map((r, i) => `<button class="rb" type="button" data-r="${i}">${robotSVG(i)}<span>${esc(r.n)}</span></button>`).join('')}</div>
+      <div class="msg" id="msg"></div>
+      <button class="grande" id="entrar" type="button" disabled>¡Entrar! ▶</button>
+    </div></div>`;
+  const nombre = app.querySelector('#nombre'), entrar = app.querySelector('#entrar'), msg = app.querySelector('#msg');
+  const revisar = () => { entrar.disabled = !(nombre.value.trim() && robotElegido != null); };
+  nombre.addEventListener('input', revisar);
+  app.querySelector('.robots').addEventListener('click', (e) => {
+    const b = e.target.closest('.rb'); if (!b || b.classList.contains('ocupado')) return;
+    robotElegido = +b.dataset.r; sonar('clic'); actualizarUnirse(); revisar();
+  });
+  entrar.addEventListener('click', async () => {
+    entrar.disabled = true; msg.textContent = '';
+    const { data, error } = await sb.rpc('unirse', { p_nombre: nombre.value.trim(), p_robot: robotElegido });
+    if (error) {
+      const t = errorTexto(error);
+      msg.textContent = t.includes('ROBOT_OCUPADO') ? '🔒 Ese robot ya tiene dueño. ¡Elige otro!' : t.includes('SALA_LLENA') ? 'El salón ya tiene 18 jugadores.' : t.includes('TERMINADA') ? 'La partida terminó.' : 'No se pudo entrar. Intenta otra vez.';
+      if (t.includes('ROBOT_OCUPADO')) robotElegido = null;
+      sonar('mal'); await cargar(); revisar(); return;
+    }
+    YO = { id: data.id, token: data.token }; guardarYo(YO); sonar('gana');
+    await cargar();
+  });
+  revisar();
+}
+function actualizarUnirse() {
+  const ocupados = new Set(S.jugadores.map((j) => j.robot));
+  if (robotElegido != null && ocupados.has(robotElegido)) { robotElegido = null; const e = app.querySelector('#entrar'); if (e) e.disabled = true; }
+  app.querySelectorAll('.rb').forEach((b) => { const i = +b.dataset.r; b.classList.toggle('ocupado', ocupados.has(i)); b.classList.toggle('sel', i === robotElegido); });
+}
+
+function pantallaEspera() {
+  const yo = yoFila();
+  app.innerHTML = `${barraHTML()}<div class="centro"><div class="tarjeta">${robotSVG(yo.robot, 'robot mi-bot')}<h1>¡Hola, ${esc(yo.nombre)}!</h1><p style="font-size:26px">⏳ Espera a que tu profe inicie el juego</p></div><div class="espera-bots"></div></div>`;
+  actualizarEspera();
+}
+function actualizarEspera() {
+  const c = app.querySelector('.espera-bots'); if (!c) return;
+  c.innerHTML = S.jugadores.map((j) => `<div>${robotSVG(j.robot)}<br>${esc(j.nombre)}</div>`).join('');
+}
+
+function pantallaNivel(n) {
+  const L = NIVELES[n - 1], T = TEMAS[L.tema], yo = yoFila();
+  reloj.acum = 0; reloj.desde = null; celebrando = false;
+  let errores = 0;
+  app.innerHTML = `${barraHTML()}<div class="mapa">${NIVELES.map((_, i) => `<i>${i + 1}</i>`).join('')}</div>
+    <main class="mesa"><div class="cabeza"><span class="tema" style="background:${T.c}">${T.i} ${esc(T.n)}</span><h1>${n}. ${esc(L.titulo)}</h1><button class="voz" type="button" aria-label="Escuchar instrucciones">🔊</button></div><div class="reto"></div></main>`;
+  app.querySelector('.voz').addEventListener('click', () => hablar(L.voz));
+  const api = {
+    robot: robotSVG(yo.robot),
+    sonar,
+    error(el) {
+      errores++; sonar('mal');
+      if (el) { el.classList.remove('pieza-mal'); void el.offsetWidth; el.classList.add('pieza-mal'); setTimeout(() => el.classList.remove('pieza-mal'), 450); }
+    },
+    exito() {
+      if (celebrando) return;
+      celebrando = true; relojCorre(false);
+      const seg = segundos();
+      const rap = Math.round(50 * Math.max(0, 1 - seg / L.t));
+      const pri = errores === 0 ? 50 : 0;
+      const pts = 100 + pri + rap;
+      pendiente = { n, pts, pri: errores === 0 };
+      sonar('gana'); actualizarBarra();
+      mostrarPremio(n, pri, rap, pts);
+      enviarPendiente();
+    },
+  };
+  montarNivel(L, app.querySelector('.reto'), api);
+  actualizarBarra();
+}
+
+let enviando = false;
+async function enviarPendiente() {
+  if (!pendiente || enviando || !YO) return;
+  if (S.partida.estado !== 'jugando') return;
+  enviando = true;
+  const p = pendiente;
+  const { data, error } = await sb.rpc('completar', { p_id: YO.id, p_token: YO.token, p_nivel: p.n, p_puntos: p.pts, p_primero: p.pri });
+  enviando = false;
+  if (error) {
+    const t = errorTexto(error);
+    if (t.includes('NO_AUTORIZADO')) { YO = null; guardarYo(null); pendiente = null; claveActual = null; cargar(); return; }
+    if (!t.includes('NO_JUGANDO')) setTimeout(enviarPendiente, 3000);
+    return;
+  }
+  if (pendiente === p) pendiente = null;
+  cargar();
+}
+
+function mostrarPremio(n, pri, rap, pts) {
+  const yo = yoFila();
+  const capa = document.createElement('div');
+  capa.className = 'capa';
+  capa.innerHTML = `<div class="premio">${robotSVG(yo.robot)}<h2>¡Muy bien!</h2>
+    <ul><li><span>⭐ Reto</span><span>+100</span></li>
+    <li class="${pri ? 'extra' : ''}"><span>🎯 Primer intento</span><span>+${pri}</span></li>
+    <li class="${rap ? 'extra' : ''}"><span>⚡ Rapidez</span><span>+${rap}</span></li>
+    <li class="total"><span>Total</span><span>+${pts}</span></li></ul>
+    <button class="grande" type="button">${n >= 20 ? '🏆' : 'Siguiente ▶'}</button></div>`;
+  document.body.appendChild(capa);
+  capa.querySelector('button').addEventListener('click', () => { capa.remove(); celebrando = false; claveActual = null; pintar(); });
+}
+
+function capaPausa(si) {
+  let c = document.getElementById('capa-pausa');
+  if (si && !c) { c = document.createElement('div'); c.id = 'capa-pausa'; c.className = 'capa'; c.innerHTML = `<div><div class="icono">⏸️</div><h2>Pausa</h2><p style="font-size:24px">👀 Mira a tu profe</p></div>`; document.body.appendChild(c); }
+  if (!si && c) c.remove();
+}
+
+function pantallaCompleto() {
+  const yo = yoFila();
+  app.innerHTML = `${barraHTML()}<div class="centro"><div class="tarjeta"><div class="icono" style="font-size:80px">🏆</div>${robotSVG(yo.robot, 'robot mi-bot')}<h1>¡Terminaste los 20 niveles!</h1><p style="font-size:24px">Espera el ranking final ⏳</p></div></div>`;
+  actualizarBarra();
+}
+
+function rankingHTML(yoId) {
+  return `<ol class="ranking">${orden(S.jugadores).map((j, i) => `<li class="${j.id === yoId ? 'soy' : ''}"><span class="pos">${['🥇', '🥈', '🥉'][i] || i + 1}</span>${robotSVG(j.robot)}<span class="nom">${esc(j.nombre)}</span><span class="pp">${j.puntos} pts</span></li>`).join('')}</ol>`;
+}
+function podioGrande() {
+  const t = orden(S.jugadores).slice(0, 3);
+  const alto = [150, 110, 80], orden3 = [1, 0, 2];
+  return `<div class="podio-grande">${orden3.filter((i) => t[i]).map((i) => `<div>${robotSVG(t[i].robot)}<span class="nm">${esc(t[i].nombre)}</span><span class="ps">${t[i].puntos} pts</span><span class="esc" style="height:${alto[i]}px">${['🥇', '🥈', '🥉'][i]}</span></div>`).join('')}</div>`;
+}
+let finFirma = '';
+function pantallaFin() {
+  const firma = JSON.stringify(S.jugadores.map((j) => [j.id, j.puntos]));
+  if (firma === finFirma && app.querySelector('.final')) return;
+  finFirma = firma;
+  app.innerHTML = `<div class="centro final"><h1>🏆 ¡Fin del juego!</h1>${podioGrande()}${rankingHTML(YO && YO.id)}</div>`;
+}
+
+/* =================== PANTALLA DEL SALÓN (proyector) =================== */
+function qrHTML(txt, celda) {
+  try { const q = qrcode(0, 'M'); q.addData(txt); q.make(); return q.createSvgTag({ cellSize: celda || 4, margin: 2, scalable: true }); } catch (e) { return ''; }
+}
+let pantFirma = '';
+function pintarPantalla() {
+  const est = S.partida.estado;
+  const firma = est + JSON.stringify(S.jugadores.map((j) => [j.id, j.puntos, j.nivel]));
+  if (firma === pantFirma && claveActual === 'pantalla') return;
+  pantFirma = firma; claveActual = 'pantalla';
+  const lista = orden(S.jugadores);
+  if (est === 'espera') {
+    app.innerHTML = `<div class="centro"><h1>Taller de Robots</h1><p style="font-size:24px">Entra desde tu equipo con este link o código QR</p>
+      <div class="tarjeta link-caja" style="justify-content:center"><div class="qr" style="line-height:0">${qrHTML(linkAlumnos, 6)}</div><code style="font-size:clamp(18px,3vw,30px)">${esc(linkAlumnos)}</code></div>
+      <h2 style="margin-top:18px">Ya entraron: ${lista.length} de 18</h2><div class="espera-bots">${lista.map((j) => `<div>${robotSVG(j.robot)}<br>${esc(j.nombre)}</div>`).join('')}</div></div>`;
+  } else if (est === 'fin') {
+    app.innerHTML = `<div class="centro"><h1>🏆 Ranking final</h1>${podioGrande()}${rankingHTML(null)}</div>`;
+  } else {
+    app.innerHTML = `<div class="centro"><h1>${est === 'pausa' ? '⏸️ Pausa' : '🏁 ¡A jugar!'}</h1>${podioGrande()}
+      <div class="carrera">${lista.map((j) => `<div class="carril"><span class="nm">${esc(j.nombre)}</span><div class="via"><span style="position:absolute;left:${4 + (j.nivel / 20) * 86}%;top:0;height:100%">${robotSVG(j.robot)}</span></div><span class="pp">${j.puntos}</span></div>`).join('')}</div></div>`;
+  }
+}
+
+/* =================== PANEL DEL DOCENTE =================== */
+let PIN = (() => { try { return sessionStorage.getItem('tallerRobots.pin'); } catch (e) { return null; } })();
+let docFirma = '';
+async function accion(a, valor) {
+  const { error } = await sb.rpc('docente', { p_pin: PIN, p_accion: a, p_valor: valor ?? null });
+  if (error) {
+    const t = errorTexto(error);
+    if (t.includes('PIN_INCORRECTO')) { PIN = null; try { sessionStorage.removeItem('tallerRobots.pin'); } catch (e) {} claveActual = null; pintar(); }
+    return t;
+  }
+  await cargar();
+  return null;
+}
+function confirmar(texto, siTxt, fn) {
+  const d = document.createElement('div'); d.className = 'dialogo';
+  d.innerHTML = `<div class="tarjeta"><p style="font-size:20px;font-weight:700">${texto}</p><div class="botones" style="justify-content:center"><button class="bt" data-no type="button">Cancelar</button><button class="bt r" data-si type="button">${siTxt}</button></div></div>`;
+  document.body.appendChild(d);
+  d.querySelector('[data-no]').onclick = () => d.remove();
+  d.querySelector('[data-si]').onclick = () => { d.remove(); fn(); };
+}
+
+function pintarDocente() {
+  if (!PIN) {
+    if (claveActual === 'pin') return;
+    claveActual = 'pin';
+    app.innerHTML = `<div class="centro"><div class="tarjeta entrada"><h1 style="margin:0">Panel del docente</h1><p>Escribe tu clave</p>
+      <input class="pin-in" id="pin" inputmode="numeric" type="password" maxlength="8" style="margin:0 auto"><div class="msg" id="msg"></div>
+      <button class="grande" id="ok" type="button">Entrar</button></div></div>`;
+    const ir = async () => {
+      const v = app.querySelector('#pin').value.trim();
+      const { error } = await sb.rpc('docente', { p_pin: v, p_accion: 'probar' });
+      if (error) { app.querySelector('#msg').textContent = 'Clave incorrecta'; return; }
+      PIN = v; try { sessionStorage.setItem('tallerRobots.pin', v); } catch (e) {}
+      claveActual = null; pintar();
+    };
+    app.querySelector('#ok').onclick = ir;
+    app.querySelector('#pin').addEventListener('keydown', (e) => { if (e.key === 'Enter') ir(); });
+    return;
+  }
+  if (claveActual !== 'docente') {
+    claveActual = 'docente'; docFirma = '';
+    app.innerHTML = `<div class="panel">
+      <div class="tarjeta"><h2>Panel del docente</h2>
+        <div>Estado: <span class="estado" id="estado"></span> · <b id="cuenta"></b></div>
+        <div class="botones" id="ctrl">
+          <button class="bt v" data-a="jugando" type="button">▶ Iniciar</button>
+          <button class="bt a" data-a="pausa" type="button">⏸ Pausar</button>
+          <button class="bt v" data-a="reanudar" type="button">▶ Reanudar</button>
+          <button class="bt r" data-a="fin" type="button">⏹ Terminar</button>
+        </div>
+        <div class="botones">
+          <button class="bt" data-a="reiniciar" type="button">↺ Reiniciar puntajes</button>
+          <button class="bt" data-a="nueva_clase" type="button">🧹 Nueva clase (borrar alumnos)</button>
+          <button class="bt n" data-a="excel" type="button">⬇ Exportar a Excel</button>
+          <button class="bt" data-a="pin" type="button">🔑 Cambiar clave</button>
+        </div>
+        <div class="msg" id="dmsg"></div>
+      </div>
+      <div class="tarjeta"><h2>Link para los alumnos</h2>
+        <div class="link-caja"><div class="qr">${qrHTML(linkAlumnos, 4)}</div><code>${esc(linkAlumnos)}</code>
+        <div class="botones"><button class="bt" id="copiar" type="button">📋 Copiar link</button><a class="bt" href="#pantalla" target="_blank" rel="noopener" style="text-decoration:none;color:inherit">📺 Pantalla del salón</a></div></div>
+      </div>
+      <div class="tarjeta"><h2>Progreso de cada alumno</h2><div style="overflow-x:auto"><table><thead><tr><th>#</th><th></th><th>Nombre</th><th>Nivel</th><th></th><th style="text-align:right">Puntos</th><th style="text-align:right">🎯</th><th></th></tr></thead><tbody id="filas"></tbody></table></div>
+      <p class="nota">🎯 = niveles resueltos al primer intento. La ✕ saca a un alumno y libera su robot.</p></div>
+    </div>`;
+    const msg = app.querySelector('#dmsg');
+    app.querySelector('#copiar').onclick = async () => { try { await navigator.clipboard.writeText(linkAlumnos); msg.style.color = 'var(--ok)'; msg.textContent = 'Link copiado ✓'; } catch (e) { msg.textContent = 'Copia el link a mano.'; } };
+    app.querySelectorAll('[data-a]').forEach((b) => b.addEventListener('click', async () => {
+      const a = b.dataset.a; msg.textContent = ''; msg.style.color = '';
+      if (a === 'excel') return exportar();
+      if (a === 'pin') return cambiarPin();
+      if (a === 'reiniciar') return confirmar('¿Poner todos los puntajes en cero? Los alumnos se quedan con su robot y vuelven al nivel 1.', 'Sí, reiniciar', async () => { const e = await accion('reiniciar'); if (e) msg.textContent = 'No se pudo.'; });
+      if (a === 'nueva_clase') return confirmar('¿Borrar a todos los alumnos y liberar los robots? Exporta antes a Excel si quieres guardar los resultados.', 'Sí, borrar', async () => { const e = await accion('nueva_clase'); if (e) msg.textContent = 'No se pudo.'; });
+      if (a === 'fin') return confirmar('¿Terminar la partida y mostrar el ranking final a todos?', 'Sí, terminar', async () => { const e = await accion('fin'); if (e) msg.textContent = 'No se pudo.'; });
+      const e = await accion(a === 'reanudar' ? 'jugando' : a);
+      if (e) msg.textContent = 'No se pudo. Revisa el internet.';
+    }));
+    app.querySelector('#filas').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-quitar]'); if (!b) return;
+      const j = S.jugadores.find((x) => x.id === b.dataset.quitar); if (!j) return;
+      confirmar(`¿Sacar a ${esc(j.nombre)} del juego? Su robot quedará libre.`, 'Sí, sacar', () => accion('quitar', j.id));
+    });
+  }
+  const est = S.partida.estado;
+  const nombres = { espera: 'Esperando', jugando: 'Jugando', pausa: 'En pausa', fin: 'Terminado' };
+  const ee = app.querySelector('#estado'); ee.textContent = nombres[est]; ee.className = 'estado est-' + est;
+  app.querySelector('#cuenta').textContent = `${S.jugadores.length} de 18 alumnos`;
+  const vis = { jugando: est === 'espera' || est === 'fin', pausa: est === 'jugando', reanudar: est === 'pausa', fin: est === 'jugando' || est === 'pausa' };
+  app.querySelectorAll('#ctrl [data-a]').forEach((b) => b.classList.toggle('oculto', !vis[b.dataset.a]));
+  const iniciar = app.querySelector('#ctrl [data-a=jugando]'); iniciar.textContent = est === 'fin' ? '▶ Volver a jugar' : '▶ Iniciar';
+  const firma = JSON.stringify(S.jugadores);
+  if (firma !== docFirma) {
+    docFirma = firma;
+    app.querySelector('#filas').innerHTML = orden(S.jugadores).map((j, i) => `<tr><td>${i + 1}</td><td>${robotSVG(j.robot)}</td><td><b>${esc(j.nombre)}</b></td><td class="num">${j.nivel}/20</td><td><div class="barrita"><i style="width:${(j.nivel / 20) * 100}%"></i></div></td><td class="num">${j.puntos}</td><td class="num">${j.primeros}</td><td><button class="quitar" data-quitar="${esc(j.id)}" type="button" aria-label="Sacar">✕</button></td></tr>`).join('') || `<tr><td colspan="8" class="nota">Todavía no entra nadie. Comparte el link.</td></tr>`;
+  }
+}
+
+function cambiarPin() {
+  const d = document.createElement('div'); d.className = 'dialogo';
+  d.innerHTML = `<div class="tarjeta entrada"><p style="font-size:20px;font-weight:700;margin:0">Nueva clave (4 a 8 números)</p><input class="pin-in" inputmode="numeric" maxlength="8" style="margin:0 auto"><div class="msg"></div><div class="botones" style="justify-content:center"><button class="bt" data-no type="button">Cancelar</button><button class="bt v" data-si type="button">Guardar</button></div></div>`;
+  document.body.appendChild(d);
+  d.querySelector('[data-no]').onclick = () => d.remove();
+  d.querySelector('[data-si]').onclick = async () => {
+    const v = d.querySelector('input').value.trim();
+    if (!/^[0-9]{4,8}$/.test(v)) { d.querySelector('.msg').textContent = 'Solo números, de 4 a 8.'; return; }
+    const e = await accion('cambiar_pin', v);
+    if (e) { d.querySelector('.msg').textContent = 'No se pudo.'; return; }
+    PIN = v; try { sessionStorage.setItem('tallerRobots.pin', v); } catch (er) {}
+    d.remove(); const m = app.querySelector('#dmsg'); m.style.color = 'var(--ok)'; m.textContent = 'Clave cambiada ✓ Anótala.';
+  };
+}
+
+function cargarXLSX() {
+  return new Promise((ok, mal) => { if (window.XLSX) return ok(); const s = document.createElement('script'); s.src = 'lib/xlsx.min.js'; s.onload = ok; s.onerror = mal; document.head.appendChild(s); });
+}
+async function exportar() {
+  const msg = app.querySelector('#dmsg');
+  try { await cargarXLSX(); } catch (e) { msg.textContent = 'No se pudo preparar el archivo.'; return; }
+  const filas = orden(S.jugadores).map((j, i) => {
+    const f = { Puesto: i + 1, Nombre: j.nombre, Robot: ROBOTS[j.robot].n, 'Nivel alcanzado': j.nivel, Puntos: j.puntos, 'Niveles al primer intento': j.primeros };
+    for (let n = 1; n <= 20; n++) f['N' + n] = j.detalle && j.detalle[n] != null ? j.detalle[n] : '';
+    return f;
+  });
+  const hoja = XLSX.utils.json_to_sheet(filas);
+  hoja['!cols'] = [{ wch: 7 }, { wch: 22 }, { wch: 11 }, { wch: 15 }, { wch: 8 }, { wch: 24 }].concat(Array(20).fill({ wch: 5 }));
+  const libro = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(libro, hoja, 'Resultados');
+  const h = new Date(); const fecha = `${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, '0')}-${String(h.getDate()).padStart(2, '0')}`;
+  XLSX.writeFile(libro, `resultados-taller-robots-${fecha}.xlsx`);
+  msg.style.color = 'var(--ok)'; msg.textContent = 'Archivo descargado ✓';
+}
+
+/* Arranque */
+app.innerHTML = `<div class="cargando">${robotSVG(Math.floor(Math.random() * 18))}<br>Cargando el taller…</div>`;
+cargar();
+setTimeout(() => { if (!S.cargado) { S.sinRed = true; avisoRed(); } }, 10000);
+}
