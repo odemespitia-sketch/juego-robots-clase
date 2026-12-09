@@ -47,7 +47,7 @@ const NIVELES = [
     metas: [{ id: 'o', h: hueco('o'), acepta: ['o1', 'o2'], cap: 2 }, { id: 'c', h: hueco('c'), acepta: ['c1', 'c2'], cap: 2 }, { id: 't', h: hueco('t'), acepta: ['t1', 't2'], cap: 2 }] },
   { tema: 1, titulo: 'Entra o sale', voz: 'Algunas partes le dan información a la computadora: entran. Otras nos muestran o nos dejan oír: salen. Clasifícalas.', t: 70, tipo: 'drag', modo: 'cajas',
     piezas: [{ id: 'e1', h: em('⌨️') }, { id: 's1', h: em('🖨️') }, { id: 'e2', h: em('🖱️') }, { id: 's2', h: em('🔊') }, { id: 'e3', h: em('🎤') }, { id: 's3', h: em('🎧') }, { id: 'e4', h: em('📷') }],
-    metas: [{ id: 'e', h: `<span class="flujo">${em('👆')}<i>➜</i>${em('💻')}</span><b>Entra</b>`, acepta: ['e1', 'e2', 'e3', 'e4'], cap: 4 }, { id: 's', h: `<span class="flujo">${em('💻')}<i>➜</i>${em('👀')}</span><b>Sale</b>`, acepta: ['s1', 's2', 's3'], cap: 3 }] },
+    metas: [{ id: 'e', h: `<span class="flujo">${em('👆')}<i>→</i>${em('💻')}</span><b>Entra</b>`, acepta: ['e1', 'e2', 'e3', 'e4'], cap: 4 }, { id: 's', h: `<span class="flujo">${em('💻')}<i>→</i>${em('👀')}</span><b>Sale</b>`, acepta: ['s1', 's2', 's3'], cap: 3 }] },
   // 7-9 PASO A PASO
   { tema: 2, titulo: 'Llega a la batería', voz: 'Toca las flechas para darle órdenes a tu robot. Después toca el botón verde para que camine hasta la batería.', t: 45, tipo: 'grilla', modo: 'tocar',
     w: 4, h: 1, ini: [0, 0], meta: [3, 0], rocas: [], max: 5 },
@@ -82,7 +82,7 @@ const NIVELES = [
   { tema: 6, titulo: 'La palanca', voz: 'La roca pesa mucho. ¿Dónde pones el triángulo para que el robot la levante con poca fuerza?', t: 60, tipo: 'elegir', escena: 'palanca', ok: 'a' },
   { tema: 6, titulo: 'Cada máquina a su trabajo', voz: 'Lleva cada máquina al trabajo donde ayuda. La rampa, la polea y la palanca. ¡Una sobra!', t: 90, tipo: 'drag', modo: 'trabajos',
     piezas: [{ id: 'rueda', h: MAQ.rueda }, { id: 'polea', h: MAQ.polea }, { id: 'rampa', h: MAQ.rampa }, { id: 'palanca', h: MAQ.palanca }],
-    metas: [{ id: 'camion', h: em('📦') + '<i>➜</i>' + em('🚚'), acepta: ['rampa'] }, { id: 'pozo', h: `<span class="pozo">${em('🪣')}<s></s></span>`, acepta: ['polea'] }, { id: 'roca', h: em('🪨') + '<i>⬆</i>', acepta: ['palanca'] }] },
+    metas: [{ id: 'camion', h: em('📦') + '<i>→</i>' + em('🚚'), acepta: ['rampa'] }, { id: 'pozo', h: `<span class="pozo">${em('🪣')}<s></s></span>`, acepta: ['polea'] }, { id: 'roca', h: em('🪨') + '<i>↑</i>', acepta: ['palanca'] }] },
 ];
 
 /* ---------- Motor de arrastrar y soltar (mouse y dedo). Un toque selecciona, otro toque suelta. ---------- */
@@ -250,7 +250,7 @@ function nivelGrilla(L, cont, api) {
   poner(L.ini[0], L.ini[1]);
   let corriendo = false;
   const dibujar = () => {
-    let h = prog.map((b, i) => `<button class="bloque-p d-${b.d}" data-i="${i}" type="button">${flecha(b.d)}${(L.veces || L.modo === 'bug') ? `<b>×${b.n}</b>` : ''}${L.modo !== 'bug' && L.veces ? `<s data-x="${i}" aria-label="Quitar">✕</s>` : ''}</button>`).join('');
+    let h = prog.map((b, i) => `<button class="bloque-p d-${b.d}" data-i="${i}" type="button">${flecha(b.d)}${(L.veces || L.modo === 'bug') ? `<b>×${b.n}</b>` : ''}${L.modo !== 'bug' && L.veces ? `<s data-x="${i}" aria-label="Quitar">×</s>` : ''}</button>`).join('');
     for (let i = prog.length; i < max; i++) h += `<span class="vacio"></span>`;
     lista.innerHTML = h;
   };

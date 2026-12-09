@@ -21,6 +21,7 @@ html,body{margin:0;height:100%}
 body{background:var(--azul);background-image:linear-gradient(rgba(255,255,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.07) 1px,transparent 1px);background-size:28px 28px;color:var(--tinta);font:17px/1.4 'Baloo 2',system-ui,'Segoe UI',Roboto,sans-serif;overflow-x:clip}
 button{font:inherit;color:inherit;cursor:pointer}
 .emo{font-family:'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif;line-height:1}
+img.emj{width:1em;height:1em;vertical-align:-.14em;display:inline-block;pointer-events:none;user-select:none;-webkit-user-drag:none}
 .oculto{display:none!important}
 #app{min-height:100%;display:flex;flex-direction:column}
 .cargando{margin:auto;color:#fff;font-size:24px;text-align:center;padding:40px}
@@ -182,7 +183,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .rb .robot{width:70px;height:70px}
 .rb.sel{border-color:var(--nar);background:#fff4e8;transform:scale(1.05)}
 .rb.ocupado{opacity:.35;filter:grayscale(1);cursor:not-allowed}
-.rb.ocupado::after{content:'🔒';position:absolute;top:2px;right:6px;font-size:18px}
+.rb.ocupado::after{content:'';position:absolute;top:4px;right:6px;width:20px;height:20px;background:url(img/e/1f512.svg) center/contain no-repeat}
 .grande{font:inherit;font-weight:800;font-size:28px;border:3px solid var(--tinta);border-radius:20px;background:var(--ok);color:#fff;padding:8px 36px;box-shadow:0 6px 0 var(--tinta);margin:0 auto}
 .grande:disabled{background:#a9b4c6}
 .grande:active{transform:translateY(3px);box-shadow:0 3px 0 var(--tinta)}
@@ -227,7 +228,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .carril .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right}
 .carril .via{position:relative;height:40px;background:rgba(255,255,255,.12);border-radius:10px}
 .carril .via .robot{position:absolute;top:2px;width:36px;height:36px;transition:left .8s;transform:translateX(-50%)}
-.carril .via::after{content:'🏁';position:absolute;right:4px;top:6px;font-size:22px}
+.carril .via::after{content:'';position:absolute;right:6px;top:8px;width:24px;height:24px;background:url(img/e/1f3c1.svg) center/contain no-repeat}
 .carril .pp{color:#ffd23f;text-align:right}
 
 /* Panel del docente */

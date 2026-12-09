@@ -6,6 +6,32 @@ const app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const linkAlumnos = location.origin + location.pathname;
 
+
+/* ---------- Íconos: cada emoji se cambia por su imagen SVG local, para que se vea igual en todos los equipos ---------- */
+const EMOJIS = new Set('1f330 1f331 1f333 1f34c 1f3a4 1f3a7 1f3af 1f3c1 1f3c6 1f41e 1f423 1f425 1f440 1f446 1f463 1f4a1 1f4bb 1f4cb 1f4ce 1f4da 1f4e6 1f4f7 1f4fa 1f50a 1f50b 1f50c 1f511 1f512 1f522 1f526 1f534 1f535 1f5a8 1f5b1 1f5c2 1f5d1 1f69a 1f7e1 1f7e2 1f916 1f944 1f947 1f948 1f949 1f95a 1f9e6 1f9e9 1f9f8 1f9f9 1fa81 1faa3 1faa8 1fab4 1fab5 23f3 23f8 23f9 2699 26a1 270b 270f 2b50'.split(' '));
+const EMOJI_RE = /[\u{1F000}-\u{1FAFF}☀-➿⬀-⯿⏩-⏿]️?/gu;
+const SALTAR = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'INPUT', 'OPTION', 'TITLE']);
+function codigoEmoji(t) { return [...t].filter((c) => c !== '️').map((c) => c.codePointAt(0).toString(16)).join('-'); }
+function cambiarEmojis(raiz) {
+  const w = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.parentNode && !SALTAR.has(n.parentNode.nodeName) && !(n.parentNode.closest && n.parentNode.closest('svg')) && EMOJI_RE.test(n.nodeValue) ? (EMOJI_RE.lastIndex = 0, NodeFilter.FILTER_ACCEPT) : (EMOJI_RE.lastIndex = 0, NodeFilter.FILTER_REJECT)) });
+  const nodos = []; while (w.nextNode()) nodos.push(w.currentNode);
+  for (const n of nodos) {
+    const txt = n.nodeValue; let ult = 0, hubo = false; const frag = document.createDocumentFragment();
+    txt.replace(EMOJI_RE, (m, i) => {
+      if (m === '⏸' && txt[i + 1] !== '️') return m;
+      const c = codigoEmoji(m); if (!EMOJIS.has(c)) return m;
+      if (i > ult) frag.appendChild(document.createTextNode(txt.slice(ult, i)));
+      const img = document.createElement('img'); img.className = 'emj'; img.src = 'img/e/' + c + '.svg'; img.alt = m; img.draggable = false;
+      frag.appendChild(img); ult = i + m.length; hubo = true; return m;
+    });
+    if (!hubo) continue;
+    if (ult < txt.length) frag.appendChild(document.createTextNode(txt.slice(ult)));
+    n.parentNode.replaceChild(frag, n);
+  }
+}
+new MutationObserver((ms) => { for (const m of ms) { if (m.type === 'characterData') { if (m.target.parentNode) cambiarEmojis(m.target.parentNode); } else m.addedNodes.forEach((n) => { if (n.nodeType === 1) cambiarEmojis(n); else if (n.nodeType === 3 && n.parentNode) cambiarEmojis(n.parentNode); }); } })
+  .observe(document.body, { childList: true, subtree: true, characterData: true });
+
 let sb = null;
 try { sb = window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: false, autoRefreshToken: false } }); } catch (e) { console.error(e); }
 
@@ -362,7 +388,7 @@ function pintarDocente() {
         <div class="botones">
           <button class="bt" data-a="reiniciar" type="button">↺ Reiniciar puntajes</button>
           <button class="bt" data-a="nueva_clase" type="button">🧹 Nueva clase (borrar alumnos)</button>
-          <button class="bt n" data-a="excel" type="button">⬇ Exportar a Excel</button>
+          <button class="bt n" data-a="excel" type="button">↓ Exportar a Excel</button>
           <button class="bt" data-a="pin" type="button">🔑 Cambiar clave</button>
         </div>
         <div class="msg" id="dmsg"></div>
@@ -372,7 +398,8 @@ function pintarDocente() {
         <div class="botones"><button class="bt" id="copiar" type="button">📋 Copiar link</button><a class="bt" href="#pantalla" target="_blank" rel="noopener" style="text-decoration:none;color:inherit">📺 Pantalla del salón</a></div></div>
       </div>
       <div class="tarjeta"><h2>Progreso de cada alumno</h2><div style="overflow-x:auto"><table><thead><tr><th>#</th><th></th><th>Nombre</th><th>Nivel</th><th></th><th style="text-align:right">Puntos</th><th style="text-align:right">🎯</th><th></th></tr></thead><tbody id="filas"></tbody></table></div>
-      <p class="nota">🎯 = niveles resueltos al primer intento. La ✕ saca a un alumno y libera su robot.</p></div>
+      <p class="nota">🎯 = niveles resueltos al primer intento. La × saca a un alumno y libera su robot.</p></div>
+      <p class="nota" style="color:#dfe8f6;text-align:center">Íconos: Twemoji, licencia CC-BY 4.0.</p>
     </div>`;
     const msg = app.querySelector('#dmsg');
     app.querySelector('#copiar').onclick = async () => { try { await navigator.clipboard.writeText(linkAlumnos); msg.style.color = 'var(--ok)'; msg.textContent = 'Link copiado ✓'; } catch (e) { msg.textContent = 'Copia el link a mano.'; } };
@@ -402,7 +429,7 @@ function pintarDocente() {
   const firma = JSON.stringify(S.jugadores);
   if (firma !== docFirma) {
     docFirma = firma;
-    app.querySelector('#filas').innerHTML = orden(S.jugadores).map((j, i) => `<tr><td>${i + 1}</td><td>${robotSVG(j.robot)}</td><td><b>${esc(j.nombre)}</b></td><td class="num">${j.nivel}/20</td><td><div class="barrita"><i style="width:${(j.nivel / 20) * 100}%"></i></div></td><td class="num">${j.puntos}</td><td class="num">${j.primeros}</td><td><button class="quitar" data-quitar="${esc(j.id)}" type="button" aria-label="Sacar">✕</button></td></tr>`).join('') || `<tr><td colspan="8" class="nota">Todavía no entra nadie. Comparte el link.</td></tr>`;
+    app.querySelector('#filas').innerHTML = orden(S.jugadores).map((j, i) => `<tr><td>${i + 1}</td><td>${robotSVG(j.robot)}</td><td><b>${esc(j.nombre)}</b></td><td class="num">${j.nivel}/20</td><td><div class="barrita"><i style="width:${(j.nivel / 20) * 100}%"></i></div></td><td class="num">${j.puntos}</td><td class="num">${j.primeros}</td><td><button class="quitar" data-quitar="${esc(j.id)}" type="button" aria-label="Sacar">×</button></td></tr>`).join('') || `<tr><td colspan="8" class="nota">Todavía no entra nadie. Comparte el link.</td></tr>`;
   }
 }
 
