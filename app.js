@@ -115,6 +115,10 @@ function avisoRed() {
 let pendiente = null; // { n, pts, pri } nivel resuelto esperando guardarse
 let rondaVista = null;
 let robotElegido = null;
+const GRUPOS = ['1A', '1B', '1C', '1D', '1E'];
+let grupoElegido = (() => { try { return localStorage.getItem('tallerRobots.grupo'); } catch (e) { return null; } })();
+const listaDe = (j) => (j && j.ruta === 'piar' ? PIAR : NIVELES);
+const maxDe = (j) => listaDe(j).length;
 let celebrando = false;
 const reloj = { acum: 0, desde: null };
 const relojCorre = (si) => { if (si && reloj.desde == null) reloj.desde = Date.now(); if (!si && reloj.desde != null) { reloj.acum += Date.now() - reloj.desde; reloj.desde = null; } };
@@ -133,10 +137,10 @@ function pintarAlumno() {
   if (!yo) clave = est === 'fin' ? 'fin' : 'unirse';
   else if (est === 'fin') clave = 'fin';
   else if (est === 'espera') clave = 'espera';
-  else if (nivelHecho >= 20) clave = 'completo';
-  else clave = 'nivel-' + (nivelHecho + 1);
+  else if (nivelHecho >= maxDe(yo)) clave = 'completo-' + yo.ruta;
+  else clave = 'nivel-' + yo.ruta + '-' + (nivelHecho + 1);
 
-  if (celebrando && !(clave.startsWith('nivel-') || clave === 'completo')) {
+  if (celebrando && !(clave.startsWith('nivel-') || clave.startsWith('completo'))) {
     celebrando = false; const pr = document.querySelector('.capa .premio'); if (pr) pr.parentElement.remove();
   }
   if (clave !== claveActual && !celebrando) {
@@ -144,7 +148,7 @@ function pintarAlumno() {
     if (clave === 'unirse') pantallaUnirse();
     else if (clave === 'espera') pantallaEspera();
     else if (clave === 'fin') pantallaFin();
-    else if (clave === 'completo') pantallaCompleto();
+    else if (clave.startsWith('completo')) pantallaCompleto();
     else pantallaNivel(nivelHecho + 1);
   }
   // Actualizaciones en vivo sin reconstruir
@@ -152,10 +156,31 @@ function pintarAlumno() {
   if (clave === 'espera') actualizarEspera();
   if (clave === 'fin') pantallaFin();
   actualizarBarra();
+  actualizarTop10(clave !== 'unirse' && clave !== 'fin');
   const enNivel = clave.startsWith('nivel-');
-  capaPausa(est === 'pausa' && (enNivel || clave === 'completo'));
+  capaPausa(est === 'pausa' && (enNivel || clave.startsWith('completo')));
   relojCorre(enNivel && est === 'jugando' && !celebrando);
   if (pendiente && est === 'jugando') enviarPendiente();
+}
+
+let topAbierto = (() => { try { const v = localStorage.getItem('tallerRobots.top'); return v == null ? innerWidth >= 700 : v === '1'; } catch (e) { return innerWidth >= 700; } })();
+function actualizarTop10(mostrar) {
+  let t = document.getElementById('top10');
+  document.body.classList.toggle('con-top', mostrar && topAbierto);
+  if (!mostrar) { if (t) { t.remove(); const ab = document.querySelector('.abrir-top'); if (ab) ab.remove(); } return; }
+  if (!t) {
+    t = document.createElement('aside'); t.id = 'top10'; t.className = 'top10';
+    t.innerHTML = `<h3><span>🏆 Top 10</span><button class="cerrar" type="button" aria-label="Ocultar">‹</button></h3><ol></ol>`;
+    const ab = document.createElement('button'); ab.className = 'abrir-top'; ab.type = 'button'; ab.innerHTML = '🏆 <span>›</span>';
+    document.body.appendChild(t); document.body.appendChild(ab);
+    const fijar = (v) => { topAbierto = v; try { localStorage.setItem('tallerRobots.top', v ? '1' : '0'); } catch (e) {} t.classList.toggle('cerrado', !v); document.body.classList.toggle('con-top', v); };
+    t.querySelector('.cerrar').onclick = () => fijar(false); ab.onclick = () => fijar(true);
+  }
+  t.classList.toggle('cerrado', !topAbierto);
+  const yoId = YO && YO.id;
+  const firma = JSON.stringify(orden(S.jugadores).slice(0, 10).map((j) => [j.id, j.puntos])) + yoId;
+  if (t.dataset.f === firma) return; t.dataset.f = firma;
+  t.querySelector('ol').innerHTML = orden(S.jugadores).slice(0, 10).map((j, i) => `<li class="${j.id === yoId ? 'soy' : ''}"><span>${i + 1}</span>${robotSVG(j.robot)}<span class="n">${esc(j.nombre)}</span><b>${j.puntos}</b></li>`).join('') || '<li><span></span><span></span><span class="n">Nadie aún</span></li>';
 }
 
 function barraHTML() {
@@ -179,13 +204,18 @@ function pantallaUnirse() {
     <div class="tarjeta entrada">
       <label for="nombre" style="font-size:22px;font-weight:800">✏️ Tu nombre</label>
       <input id="nombre" class="nombre" maxlength="20" autocomplete="off" placeholder="Nombre">
+      <div style="font-size:22px;font-weight:800">🏫 Tu grupo</div>
+      <div class="grupos">${GRUPOS.map((g) => `<button class="gr" type="button" data-g="${g}">${g}</button>`).join('')}</div>
       <div style="font-size:22px;font-weight:800">🤖 Elige tu robot</div>
       <div class="robots">${ROBOTS.map((r, i) => `<button class="rb" type="button" data-r="${i}">${robotSVG(i)}<span>${esc(r.n)}</span></button>`).join('')}</div>
       <div class="msg" id="msg"></div>
       <button class="grande" id="entrar" type="button" disabled>¡Entrar! ▶</button>
     </div></div>`;
   const nombre = app.querySelector('#nombre'), entrar = app.querySelector('#entrar'), msg = app.querySelector('#msg');
-  const revisar = () => { entrar.disabled = !(nombre.value.trim() && robotElegido != null); };
+  const revisar = () => { entrar.disabled = !(nombre.value.trim() && robotElegido != null && GRUPOS.includes(grupoElegido)); };
+  const marcarGrupo = () => app.querySelectorAll('.gr').forEach((b) => b.classList.toggle('sel', b.dataset.g === grupoElegido));
+  marcarGrupo();
+  app.querySelector('.grupos').addEventListener('click', (e) => { const b = e.target.closest('.gr'); if (!b) return; grupoElegido = b.dataset.g; try { localStorage.setItem('tallerRobots.grupo', grupoElegido); } catch (er) {} sonar('clic'); marcarGrupo(); revisar(); });
   nombre.addEventListener('input', revisar);
   app.querySelector('.robots').addEventListener('click', (e) => {
     const b = e.target.closest('.rb'); if (!b || b.classList.contains('ocupado')) return;
@@ -193,7 +223,7 @@ function pantallaUnirse() {
   });
   entrar.addEventListener('click', async () => {
     entrar.disabled = true; msg.textContent = '';
-    const { data, error } = await sb.rpc('unirse', { p_nombre: nombre.value.trim(), p_robot: robotElegido });
+    const { data, error } = await sb.rpc('unirse', { p_nombre: nombre.value.trim(), p_robot: robotElegido, p_grupo: grupoElegido });
     if (error) {
       const t = errorTexto(error);
       msg.textContent = t.includes('ROBOT_OCUPADO') ? '🔒 Ese robot ya tiene dueño. ¡Elige otro!' : t.includes('SALA_LLENA') ? 'El salón ya tiene 18 jugadores.' : t.includes('TERMINADA') ? 'La partida terminó.' : 'No se pudo entrar. Intenta otra vez.';
@@ -222,12 +252,18 @@ function actualizarEspera() {
 }
 
 function pantallaNivel(n) {
-  const L = NIVELES[n - 1], T = TEMAS[L.tema], yo = yoFila();
+  const yo = yoFila(), LISTA = listaDe(yo), L = LISTA[n - 1], T = TEMAS[L.tema], esPiar = yo.ruta === 'piar';
   reloj.acum = 0; reloj.desde = null; celebrando = false;
   let errores = 0;
-  app.innerHTML = `${barraHTML()}<div class="mapa">${NIVELES.map((_, i) => `<i>${i + 1}</i>`).join('')}</div>
-    <main class="mesa"><div class="cabeza"><span class="tema" style="background:${T.c}">${T.i} ${esc(T.n)}</span><h1>${n}. ${esc(L.titulo)}</h1><button class="voz" type="button" aria-label="Escuchar instrucciones">🔊</button></div><div class="reto"></div></main>`;
+  app.innerHTML = `${barraHTML()}<div class="mapa">${LISTA.map((_, i) => `<i>${i + 1}</i>`).join('')}</div>
+    <main class="mesa"><div class="cabeza"><span class="tema" style="background:${T.c}">${T.i} ${esc(T.n)}</span><h1>${n}. ${esc(L.titulo)}</h1><button class="voz" type="button" aria-label="Escuchar instrucciones">🔊</button>${esPiar ? '<button class="saltar" type="button">⏭ Saltar</button>' : ''}</div><div class="reto"></div></main>`;
   app.querySelector('.voz').addEventListener('click', () => hablar(L.voz));
+  if (esPiar) app.querySelector('.saltar').addEventListener('click', () => {
+    if (celebrando) return;
+    celebrando = true; relojCorre(false);
+    pendiente = { n, pts: 0, pri: false, saltado: true };
+    mostrarPremio(n, 0, 0, 0, true, LISTA.length); enviarPendiente();
+  });
   const api = {
     robot: robotSVG(yo.robot),
     sonar,
@@ -242,9 +278,9 @@ function pantallaNivel(n) {
       const rap = Math.round(50 * Math.max(0, 1 - seg / L.t));
       const pri = errores === 0 ? 50 : 0;
       const pts = 100 + pri + rap;
-      pendiente = { n, pts, pri: errores === 0 };
+      pendiente = { n, pts, pri: errores === 0, saltado: false };
       sonar('gana'); actualizarBarra();
-      mostrarPremio(n, pri, rap, pts);
+      mostrarPremio(n, pri, rap, pts, false, LISTA.length);
       enviarPendiente();
     },
   };
@@ -258,7 +294,7 @@ async function enviarPendiente() {
   if (S.partida.estado !== 'jugando') return;
   enviando = true;
   const p = pendiente;
-  const { data, error } = await sb.rpc('completar', { p_id: YO.id, p_token: YO.token, p_nivel: p.n, p_puntos: p.pts, p_primero: p.pri });
+  const { data, error } = await sb.rpc('completar', { p_id: YO.id, p_token: YO.token, p_nivel: p.n, p_puntos: p.pts, p_primero: p.pri, p_saltado: !!p.saltado });
   enviando = false;
   if (error) {
     const t = errorTexto(error);
@@ -270,16 +306,22 @@ async function enviarPendiente() {
   cargar();
 }
 
-function mostrarPremio(n, pri, rap, pts) {
+function mostrarPremio(n, pri, rap, pts, saltado, total) {
   const yo = yoFila();
   const capa = document.createElement('div');
   capa.className = 'capa';
+  if (saltado) {
+    capa.innerHTML = `<div class="premio">${robotSVG(yo.robot)}<h2 style="color:var(--azul)">¡Bien intentado!</h2><p style="font-size:22px">Vamos con la siguiente misión</p><button class="grande" type="button">${n >= total ? '🏆' : 'Siguiente ▶'}</button></div>`;
+    document.body.appendChild(capa);
+    capa.querySelector('button').addEventListener('click', () => { capa.remove(); celebrando = false; claveActual = null; pintar(); });
+    return;
+  }
   capa.innerHTML = `<div class="premio">${robotSVG(yo.robot)}<h2>¡Muy bien!</h2>
     <ul><li><span>⭐ Reto</span><span>+100</span></li>
     <li class="${pri ? 'extra' : ''}"><span>🎯 Primer intento</span><span>+${pri}</span></li>
     <li class="${rap ? 'extra' : ''}"><span>⚡ Rapidez</span><span>+${rap}</span></li>
     <li class="total"><span>Total</span><span>+${pts}</span></li></ul>
-    <button class="grande" type="button">${n >= 20 ? '🏆' : 'Siguiente ▶'}</button></div>`;
+    <button class="grande" type="button">${n >= total ? '🏆' : 'Siguiente ▶'}</button></div>`;
   document.body.appendChild(capa);
   capa.querySelector('button').addEventListener('click', () => { capa.remove(); celebrando = false; claveActual = null; pintar(); });
 }
@@ -292,7 +334,7 @@ function capaPausa(si) {
 
 function pantallaCompleto() {
   const yo = yoFila();
-  app.innerHTML = `${barraHTML()}<div class="centro"><div class="tarjeta"><div class="icono" style="font-size:80px">🏆</div>${robotSVG(yo.robot, 'robot mi-bot')}<h1>¡Terminaste los 20 niveles!</h1><p style="font-size:24px">Espera el ranking final ⏳</p></div></div>`;
+  app.innerHTML = `${barraHTML()}<div class="centro"><div class="tarjeta"><div class="icono" style="font-size:80px">🏆</div>${robotSVG(yo.robot, 'robot mi-bot')}<h1>¡Terminaste las ${maxDe(yo)} ${yo.ruta === 'piar' ? 'misiones' : 'niveles'}!</h1><p style="font-size:24px">Espera el ranking final ⏳</p></div></div>`;
   actualizarBarra();
 }
 
@@ -331,7 +373,7 @@ function pintarPantalla() {
     app.innerHTML = `<div class="centro"><h1>🏆 Ranking final</h1>${podioGrande()}${rankingHTML(null)}</div>`;
   } else {
     app.innerHTML = `<div class="centro"><h1>${est === 'pausa' ? '⏸️ Pausa' : '🏁 ¡A jugar!'}</h1>${podioGrande()}
-      <div class="carrera">${lista.map((j) => `<div class="carril"><span class="nm">${esc(j.nombre)}</span><div class="via"><span style="position:absolute;left:${4 + (j.nivel / 20) * 86}%;top:0;height:100%">${robotSVG(j.robot)}</span></div><span class="pp">${j.puntos}</span></div>`).join('')}</div></div>`;
+      <div class="carrera">${lista.map((j) => `<div class="carril"><span class="nm">${esc(j.nombre)}</span><div class="via"><span style="position:absolute;left:${4 + (j.nivel / maxDe(j)) * 86}%;top:0;height:100%">${robotSVG(j.robot)}</span></div><span class="pp">${j.puntos}</span></div>`).join('')}</div></div>`;
   }
 }
 
@@ -397,8 +439,10 @@ function pintarDocente() {
         <div class="link-caja"><div class="qr">${qrHTML(linkAlumnos, 4)}</div><code>${esc(linkAlumnos)}</code>
         <div class="botones"><button class="bt" id="copiar" type="button">📋 Copiar link</button><a class="bt" href="#pantalla" target="_blank" rel="noopener" style="text-decoration:none;color:inherit">📺 Pantalla del salón</a></div></div>
       </div>
-      <div class="tarjeta"><h2>Progreso de cada alumno</h2><div style="overflow-x:auto"><table><thead><tr><th>#</th><th></th><th>Nombre</th><th>Nivel</th><th></th><th style="text-align:right">Puntos</th><th style="text-align:right">🎯</th><th></th></tr></thead><tbody id="filas"></tbody></table></div>
-      <p class="nota">🎯 = niveles resueltos al primer intento. La × saca a un alumno y libera su robot.</p></div>
+      <div class="tarjeta"><h2>Progreso de cada alumno</h2>
+        <div class="botones" style="margin:0 0 8px;align-items:center">Ver grupo: <select id="filtro" class="bt" style="padding:4px 10px"><option value="">Todos</option>${GRUPOS.map((g) => `<option>${g}</option>`).join('')}</select></div>
+        <div style="overflow-x:auto"><table><thead><tr><th>#</th><th></th><th>Nombre</th><th>Grupo</th><th>Nivel</th><th></th><th style="text-align:right">Puntos</th><th style="text-align:right">🎯</th><th style="text-align:right">⏭</th><th>Ruta</th><th></th></tr></thead><tbody id="filas"></tbody></table></div>
+      <p class="nota">🎯 = resueltos al primer intento · ⏭ = misiones saltadas · El botón PIAR cambia al alumno a la ruta especial (12 misiones con botón Saltar) y lo devuelve a la misión 1. La × saca a un alumno y libera su robot. El Excel trae también el historial de todas las clases del grupo elegido.</p></div>
       <p class="nota" style="color:#dfe8f6;text-align:center">Íconos: Twemoji, licencia CC-BY 4.0.</p>
     </div>`;
     const msg = app.querySelector('#dmsg');
@@ -408,12 +452,16 @@ function pintarDocente() {
       if (a === 'excel') return exportar();
       if (a === 'pin') return cambiarPin();
       if (a === 'reiniciar') return confirmar('¿Poner todos los puntajes en cero? Los alumnos se quedan con su robot y vuelven al nivel 1.', 'Sí, reiniciar', async () => { const e = await accion('reiniciar'); if (e) msg.textContent = 'No se pudo.'; });
-      if (a === 'nueva_clase') return confirmar('¿Borrar a todos los alumnos y liberar los robots? Exporta antes a Excel si quieres guardar los resultados.', 'Sí, borrar', async () => { const e = await accion('nueva_clase'); if (e) msg.textContent = 'No se pudo.'; });
+      if (a === 'nueva_clase') return confirmar('¿Borrar a todos los alumnos y liberar los robots? El historial de misiones se conserva y sale en el Excel.', 'Sí, borrar', async () => { const e = await accion('nueva_clase'); if (e) msg.textContent = 'No se pudo.'; });
       if (a === 'fin') return confirmar('¿Terminar la partida y mostrar el ranking final a todos?', 'Sí, terminar', async () => { const e = await accion('fin'); if (e) msg.textContent = 'No se pudo.'; });
       const e = await accion(a === 'reanudar' ? 'jugando' : a);
       if (e) msg.textContent = 'No se pudo. Revisa el internet.';
     }));
+    app.querySelector('#filtro').addEventListener('change', () => { docFirma = ''; pintar(); });
     app.querySelector('#filas').addEventListener('click', (e) => {
+      const r = e.target.closest('[data-ruta]');
+      if (r) { const j = S.jugadores.find((x) => x.id === r.dataset.ruta); if (!j) return; const nueva = j.ruta === 'piar' ? 'general' : 'piar';
+        return confirmar(nueva === 'piar' ? `¿Pasar a ${esc(j.nombre)} a la ruta PIAR? Empieza en la misión 1 y conserva sus puntos.` : `¿Devolver a ${esc(j.nombre)} a la ruta general? Empieza en el nivel 1 y conserva sus puntos.`, 'Sí, cambiar', () => accion('ruta', j.id + '|' + nueva)); }
       const b = e.target.closest('[data-quitar]'); if (!b) return;
       const j = S.jugadores.find((x) => x.id === b.dataset.quitar); if (!j) return;
       confirmar(`¿Sacar a ${esc(j.nombre)} del juego? Su robot quedará libre.`, 'Sí, sacar', () => accion('quitar', j.id));
@@ -429,7 +477,8 @@ function pintarDocente() {
   const firma = JSON.stringify(S.jugadores);
   if (firma !== docFirma) {
     docFirma = firma;
-    app.querySelector('#filas').innerHTML = orden(S.jugadores).map((j, i) => `<tr><td>${i + 1}</td><td>${robotSVG(j.robot)}</td><td><b>${esc(j.nombre)}</b></td><td class="num">${j.nivel}/20</td><td><div class="barrita"><i style="width:${(j.nivel / 20) * 100}%"></i></div></td><td class="num">${j.puntos}</td><td class="num">${j.primeros}</td><td><button class="quitar" data-quitar="${esc(j.id)}" type="button" aria-label="Sacar">×</button></td></tr>`).join('') || `<tr><td colspan="8" class="nota">Todavía no entra nadie. Comparte el link.</td></tr>`;
+    const filtro = app.querySelector('#filtro').value;
+    app.querySelector('#filas').innerHTML = orden(S.jugadores).filter((j) => !filtro || j.grupo === filtro).map((j, i) => `<tr><td>${i + 1}</td><td>${robotSVG(j.robot)}</td><td><b>${esc(j.nombre)}</b></td><td>${esc(j.grupo)}</td><td class="num">${j.nivel}/${maxDe(j)}</td><td><div class="barrita"><i style="width:${(j.nivel / maxDe(j)) * 100}%"></i></div></td><td class="num">${j.puntos}</td><td class="num">${j.primeros}</td><td class="num">${j.saltados || 0}</td><td><button class="bt ruta ${j.ruta === 'piar' ? 'v' : ''}" data-ruta="${esc(j.id)}" type="button" style="min-height:40px;font-size:15px;padding:2px 10px">${j.ruta === 'piar' ? 'PIAR ✓' : 'PIAR'}</button></td><td><button class="quitar" data-quitar="${esc(j.id)}" type="button" aria-label="Sacar">×</button></td></tr>`).join('') || `<tr><td colspan="11" class="nota">Todavía no entra nadie${filtro ? ' de este grupo' : ''}. Comparte el link.</td></tr>`;
   }
 }
 
@@ -454,16 +503,27 @@ function cargarXLSX() {
 async function exportar() {
   const msg = app.querySelector('#dmsg');
   try { await cargarXLSX(); } catch (e) { msg.textContent = 'No se pudo preparar el archivo.'; return; }
-  const filas = orden(S.jugadores).map((j, i) => {
-    const f = { Puesto: i + 1, Nombre: j.nombre, Robot: ROBOTS[j.robot].n, 'Nivel alcanzado': j.nivel, Puntos: j.puntos, 'Niveles al primer intento': j.primeros };
-    for (let n = 1; n <= 20; n++) f['N' + n] = j.detalle && j.detalle[n] != null ? j.detalle[n] : '';
+  const filtro = app.querySelector('#filtro') ? app.querySelector('#filtro').value : '';
+  const dos = (x) => String(x).padStart(2, '0');
+  const fechaTxt = (d) => `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())} ${dos(d.getHours())}:${dos(d.getMinutes())}`;
+  const filas = orden(S.jugadores).filter((j) => !filtro || j.grupo === filtro).map((j, i) => {
+    const f = { Puesto: i + 1, Nombre: j.nombre, Grupo: j.grupo, Ruta: j.ruta === 'piar' ? 'PIAR' : 'General', Robot: ROBOTS[j.robot].n, 'Nivel alcanzado': `${j.nivel} de ${maxDe(j)}`, Puntos: j.puntos, 'Al primer intento': j.primeros, Saltadas: j.saltados || 0 };
+    for (let n = 1; n <= 22; n++) { const v = j.detalle && j.detalle[n] != null ? j.detalle[n] : ''; f['N' + n] = v === 'S' ? 'Saltada' : v === '' ? '' : +v; }
     return f;
   });
-  const hoja = XLSX.utils.json_to_sheet(filas);
-  hoja['!cols'] = [{ wch: 7 }, { wch: 22 }, { wch: 11 }, { wch: 15 }, { wch: 8 }, { wch: 24 }].concat(Array(20).fill({ wch: 5 }));
-  const libro = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(libro, hoja, 'Resultados');
-  const h = new Date(); const fecha = `${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, '0')}-${String(h.getDate()).padStart(2, '0')}`;
-  XLSX.writeFile(libro, `resultados-taller-robots-${fecha}.xlsx`);
+  const libro = XLSX.utils.book_new();
+  const hoja = XLSX.utils.json_to_sheet(filas.length ? filas : [{ Nota: 'No hay alumnos en la partida actual' }]);
+  hoja['!cols'] = [{ wch: 7 }, { wch: 22 }, { wch: 7 }, { wch: 9 }, { wch: 11 }, { wch: 15 }, { wch: 8 }, { wch: 16 }, { wch: 9 }].concat(Array(22).fill({ wch: 7 }));
+  XLSX.utils.book_append_sheet(libro, hoja, 'Partida actual');
+  const { data: hist, error } = await sb.rpc('historial', { p_pin: PIN, p_grupo: filtro || null });
+  if (!error) {
+    const filasH = (hist || []).map((r) => { const L = (r.ruta === 'piar' ? PIAR : NIVELES)[r.nivel - 1]; return { Fecha: fechaTxt(new Date(r.fecha)), Grupo: r.grupo, Nombre: r.nombre, Ruta: r.ruta === 'piar' ? 'PIAR' : 'General', Nivel: r.nivel, Reto: L ? L.titulo : '', Tema: L ? TEMAS[L.tema].n : '', Resultado: r.saltado ? 'Saltado' : 'Resuelto', 'Primer intento': r.primer_intento ? 'Sí' : 'No', Puntos: r.puntos }; });
+    const hh = XLSX.utils.json_to_sheet(filasH.length ? filasH : [{ Nota: 'Todavía no hay misiones registradas' }]);
+    hh['!cols'] = [{ wch: 17 }, { wch: 7 }, { wch: 22 }, { wch: 9 }, { wch: 6 }, { wch: 26 }, { wch: 18 }, { wch: 10 }, { wch: 14 }, { wch: 8 }];
+    XLSX.utils.book_append_sheet(libro, hh, 'Historial');
+  }
+  const h = new Date(); const fecha = `${h.getFullYear()}-${dos(h.getMonth() + 1)}-${dos(h.getDate())}`;
+  XLSX.writeFile(libro, `resultados-taller-robots${filtro ? '-' + filtro : ''}-${fecha}.xlsx`);
   msg.style.color = 'var(--ok)'; msg.textContent = 'Archivo descargado ✓';
 }
 

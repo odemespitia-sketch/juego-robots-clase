@@ -7,6 +7,8 @@ const TEMAS = [
   { n: 'Bugs', i: '🐞', c: '#ef4b4b' },
   { n: 'Circuitos', i: '⚡', c: '#e0a800' },
   { n: 'Máquinas simples', i: '⚙️', c: '#0096c7' },
+  { n: 'Taller creativo', i: '🎨', c: '#ef476f' },
+  { n: 'Misión especial', i: '🌟', c: '#2bb673' },
 ];
 
 const em = (x) => `<span class="emo">${x}</span>`;
@@ -25,6 +27,31 @@ const MAQ = {
   palanca: `<svg viewBox="0 0 64 64" class="maq"><path d="M24 56L32 40L40 56Z" fill="#ff8a1f" stroke="${K}" stroke-width="2.5" stroke-linejoin="round"/><g transform="rotate(-14 32 40)"><rect x="2" y="36" width="60" height="6" rx="2" fill="#d9a066" stroke="${K}" stroke-width="2.5"/></g><ellipse cx="11" cy="28" rx="9" ry="7" fill="#8d8d8d" stroke="${K}" stroke-width="2.5"/></svg>`,
   rueda: `<svg viewBox="0 0 64 64" class="maq"><circle cx="32" cy="32" r="24" fill="#3c4556" stroke="${K}" stroke-width="2.5"/><circle cx="32" cy="32" r="15" fill="#c9d1de" stroke="${K}" stroke-width="2"/><path d="M32 17V47M17 32H47M21 21L43 43M43 21L21 43" stroke="${K}" stroke-width="2"/><circle cx="32" cy="32" r="4" fill="${K}"/></svg>`,
 };
+
+
+const PARTES = {
+  cabeza: `<svg viewBox="0 0 80 60" class="parte"><rect x="8" y="6" width="64" height="48" rx="12" fill="#3a86ff" stroke="${K}" stroke-width="3"/><circle cx="28" cy="28" r="8" fill="#fff" stroke="${K}" stroke-width="2"/><circle cx="52" cy="28" r="8" fill="#fff" stroke="${K}" stroke-width="2"/><circle cx="29" cy="29" r="3.5" fill="${K}"/><circle cx="53" cy="29" r="3.5" fill="${K}"/><path d="M30 44q10 6 20 0" fill="none" stroke="${K}" stroke-width="3" stroke-linecap="round"/></svg>`,
+  cuerpo: `<svg viewBox="0 0 80 60" class="parte"><rect x="12" y="4" width="56" height="52" rx="10" fill="#ff8a1f" stroke="${K}" stroke-width="3"/><circle cx="40" cy="24" r="8" fill="#ffd23f" stroke="${K}" stroke-width="2"/><rect x="26" y="38" width="28" height="8" rx="3" fill="#fff" stroke="${K}" stroke-width="2"/></svg>`,
+  brazos: `<svg viewBox="0 0 80 60" class="parte"><rect x="4" y="18" width="22" height="12" rx="6" fill="#8d99ae" stroke="${K}" stroke-width="3"/><rect x="54" y="18" width="22" height="12" rx="6" fill="#8d99ae" stroke="${K}" stroke-width="3"/><circle cx="8" cy="40" r="7" fill="#8d99ae" stroke="${K}" stroke-width="3"/><circle cx="72" cy="40" r="7" fill="#8d99ae" stroke="${K}" stroke-width="3"/></svg>`,
+  ruedas: `<svg viewBox="0 0 80 60" class="parte"><rect x="16" y="6" width="48" height="10" rx="4" fill="#8d99ae" stroke="${K}" stroke-width="3"/><circle cx="22" cy="36" r="16" fill="#3c4556" stroke="${K}" stroke-width="3"/><circle cx="58" cy="36" r="16" fill="#3c4556" stroke="${K}" stroke-width="3"/><circle cx="22" cy="36" r="5" fill="#c9d1de"/><circle cx="58" cy="36" r="5" fill="#c9d1de"/></svg>`,
+};
+const tam = (x, s) => `<span style="font-size:${s}em;line-height:1">${em(x)}</span>`;
+const PINTAR = {
+  compu: { vb: '0 0 200 170', zonas: [
+    { id: 'marco', c: '#8d99ae', s: `<rect x="20" y="10" width="160" height="110" rx="12"/>`, p: [100, 116] },
+    { id: 'pantalla', c: '#3a86ff', s: `<rect x="36" y="24" width="128" height="80" rx="5"/>`, p: [100, 64] },
+    { id: 'base', c: '#ff8a1f', s: `<path d="M84 120h32l8 22h26a6 6 0 0 1 6 6v6H44v-6a6 6 0 0 1 6-6h26z"/>`, p: [100, 140] },
+  ] },
+  robot: { vb: '0 0 200 210', zonas: [
+    { id: 'antena', c: '#ffd23f', s: `<circle cx="100" cy="16" r="11"/>`, p: [100, 16] },
+    { id: 'cabeza', c: '#3a86ff', s: `<rect x="50" y="30" width="100" height="64" rx="14"/>`, p: [100, 84] },
+    { id: 'ojos', c: '#2bb673', s: `<g><circle cx="78" cy="58" r="13"/><circle cx="122" cy="58" r="13"/></g>`, p: [78, 58] },
+    { id: 'cuerpo', c: '#ef4b4b', s: `<rect x="44" y="102" width="112" height="70" rx="14"/>`, p: [100, 137] },
+    { id: 'brazos', c: '#ff8a1f', s: `<g><rect x="12" y="112" width="28" height="44" rx="10"/><rect x="160" y="112" width="28" height="44" rx="10"/></g>`, p: [26, 134] },
+    { id: 'ruedas', c: '#3c4556', s: `<g><circle cx="70" cy="190" r="17"/><circle cx="130" cy="190" r="17"/></g>`, p: [70, 190] },
+  ] },
+};
+const COLORES = ['#ef4b4b', '#ff8a1f', '#ffd23f', '#2bb673', '#3a86ff', '#8338ec', '#8d99ae', '#3c4556'];
 
 const NIVELES = [
   // 1-3 SECUENCIAS
@@ -83,6 +110,42 @@ const NIVELES = [
   { tema: 6, titulo: 'Cada máquina a su trabajo', voz: 'Lleva cada máquina al trabajo donde ayuda. La rampa, la polea y la palanca. ¡Una sobra!', t: 90, tipo: 'drag', modo: 'trabajos',
     piezas: [{ id: 'rueda', h: MAQ.rueda }, { id: 'polea', h: MAQ.polea }, { id: 'rampa', h: MAQ.rampa }, { id: 'palanca', h: MAQ.palanca }],
     metas: [{ id: 'camion', h: em('📦') + '<i>→</i>' + em('🚚'), acepta: ['rampa'] }, { id: 'pozo', h: `<span class="pozo">${em('🪣')}<s></s></span>`, acepta: ['polea'] }, { id: 'roca', h: em('🪨') + '<i>↑</i>', acepta: ['palanca'] }] },
+  // 21-22 TALLER CREATIVO
+  { tema: 7, titulo: 'Arma la computadora', voz: 'Arma la computadora parte por parte. Mira la forma de cada espacio: la pantalla, el teclado, el ratón y el parlante. ¡Dos cosas sobran!', t: 90, tipo: 'drag', modo: 'armar', alto: 62,
+    piezas: [{ id: 'mon', h: em('🖥️') }, { id: 'ban', h: em('🍌') }, { id: 'tec', h: em('⌨️') }, { id: 'rat', h: em('🖱️') }, { id: 'oso', h: em('🧸') }, { id: 'par', h: em('🔊') }],
+    metas: [{ id: 'm', acepta: ['mon'], x: 30, y: 4, w: 40, h: 50 }, { id: 'p', acepta: ['par'], x: 76, y: 14, w: 18, h: 38 }, { id: 't', acepta: ['tec'], x: 18, y: 64, w: 50, h: 28 }, { id: 'r', acepta: ['rat'], x: 74, y: 66, w: 16, h: 24 }] },
+  { tema: 7, titulo: 'Pinta el robot', voz: 'Pinta el robot. Toca un color y luego toca la parte del robot. El puntico de color te dice qué color va en cada parte.', t: 120, tipo: 'pintar', dibujo: 'robot' },
+];
+
+/* Ruta especial (PIAR y neurodivergentes): misiones tranquilas, con botón para saltar. */
+const PIAR = [
+  { tema: 8, titulo: 'Toca las estrellas', voz: 'Toca todas las estrellas.', t: 60, tipo: 'clics', icono: '⭐', cuantos: 5 },
+  { tema: 8, titulo: 'Lleva tu robot a cargar', voz: 'Arrastra tu robot hasta el enchufe para que se cargue.', t: 60, tipo: 'drag', modo: 'cajas',
+    piezas: [{ id: 'yo', h: '{ROBOT}' }], metas: [{ id: 'c', h: em('🔌'), acepta: ['yo'], cap: 1 }] },
+  { tema: 8, titulo: 'Rojo o azul', voz: 'Lleva las figuras rojas a la caja roja y las azules a la caja azul.', t: 80, tipo: 'drag', modo: 'cajas',
+    piezas: [{ id: 'r1', h: forma('o', '#ef4b4b') }, { id: 'a1', h: forma('c', '#3a86ff') }, { id: 'r2', h: forma('t', '#ef4b4b') }, { id: 'a2', h: forma('o', '#3a86ff') }],
+    metas: [{ id: 'r', h: '<span class="gota" style="background:#ef4b4b"></span>', acepta: ['r1', 'r2'], cap: 2 }, { id: 'a', h: '<span class="gota" style="background:#3a86ff"></span>', acepta: ['a1', 'a2'], cap: 2 }] },
+  { tema: 8, titulo: 'De pequeño a grande', voz: 'Ordena las pilas: primero la más pequeña, al final la más grande.', t: 80, tipo: 'drag', modo: 'fila',
+    piezas: [{ id: 'g', h: tam('🔋', 1) }, { id: 'p', h: tam('🔋', 0.45) }, { id: 'm', h: tam('🔋', 0.7) }],
+    metas: [{ id: '1', h: '<i class="tam" style="--s:.4"></i>', acepta: ['p'] }, { id: '2', h: '<i class="tam" style="--s:.65"></i>', acepta: ['m'] }, { id: '3', h: '<i class="tam" style="--s:.9"></i>', acepta: ['g'] }] },
+  { tema: 8, titulo: 'Une los puntos', voz: 'Toca los puntos en orden: uno, dos, tres, cuatro, cinco. ¿Qué dibujo aparece?', t: 80, tipo: 'puntos',
+    puntos: [[50, 170], [150, 170], [150, 90], [100, 40], [50, 90]], cerrar: true, premio: '🏠' },
+  { tema: 8, titulo: 'Copia el dibujo', voz: 'Mira el dibujo de arriba. Toca el color y pinta los mismos cuadritos abajo.', t: 90, tipo: 'copiar',
+    modelo: ['b..', '.b.', '..b'], colores: { b: '#3a86ff' } },
+  { tema: 8, titulo: 'De grande a pequeño', voz: 'Ahora al revés: primero el engranaje más grande, al final el más pequeño.', t: 90, tipo: 'drag', modo: 'fila',
+    piezas: [{ id: 'b', h: tam('⚙️', 0.75) }, { id: 'd', h: tam('⚙️', 0.35) }, { id: 'a', h: tam('⚙️', 1) }, { id: 'c', h: tam('⚙️', 0.55) }],
+    metas: [{ id: '1', h: '<i class="tam" style="--s:.9"></i>', acepta: ['a'] }, { id: '2', h: '<i class="tam" style="--s:.7"></i>', acepta: ['b'] }, { id: '3', h: '<i class="tam" style="--s:.5"></i>', acepta: ['c'] }, { id: '4', h: '<i class="tam" style="--s:.32"></i>', acepta: ['d'] }] },
+  { tema: 8, titulo: 'Círculos y cuadrados', voz: 'Lleva los círculos a su caja y los cuadrados a la otra caja.', t: 80, tipo: 'drag', modo: 'cajas',
+    piezas: [{ id: 'o1', h: forma('o', '#2bb673') }, { id: 'c1', h: forma('c', '#ffbe0b') }, { id: 'o2', h: forma('o', '#8338ec') }, { id: 'c2', h: forma('c', '#2bb673') }],
+    metas: [{ id: 'o', h: hueco('o'), acepta: ['o1', 'o2'], cap: 2 }, { id: 'c', h: hueco('c'), acepta: ['c1', 'c2'], cap: 2 }] },
+  { tema: 8, titulo: 'Une los puntos', voz: 'Toca los puntos en orden, del uno al seis.', t: 90, tipo: 'puntos',
+    puntos: [[112, 14], [58, 108], [98, 108], [80, 188], [146, 86], [106, 86]], cerrar: true, premio: '⚡' },
+  { tema: 8, titulo: 'Arma el robot', voz: 'Arma el robot parte por parte. Lleva cada pieza a su lugar: cabeza, brazos, cuerpo y ruedas.', t: 100, tipo: 'drag', modo: 'armar', alto: 120, pistas: true,
+    piezas: [{ id: 'ru', h: PARTES.ruedas }, { id: 'ca', h: PARTES.cabeza }, { id: 'br', h: PARTES.brazos }, { id: 'cu', h: PARTES.cuerpo }],
+    metas: [{ id: 'ca', acepta: ['ca'], x: 30, y: 2, w: 40, h: 24, pista: PARTES.cabeza }, { id: 'br', acepta: ['br'], x: 10, y: 27, w: 80, h: 22, pista: PARTES.brazos }, { id: 'cu', acepta: ['cu'], x: 30, y: 50, w: 40, h: 24, pista: PARTES.cuerpo }, { id: 'ru', acepta: ['ru'], x: 30, y: 75, w: 40, h: 24, pista: PARTES.ruedas }] },
+  { tema: 8, titulo: 'Copia el dibujo', voz: 'Copia el dibujo con dos colores. Toca un color y luego los cuadritos.', t: 120, tipo: 'copiar',
+    modelo: ['r..r', '.yy.', '.yy.', 'r..r'], colores: { r: '#ef4b4b', y: '#ffd23f' } },
+  { tema: 8, titulo: 'Pinta la computadora', voz: 'Pinta la computadora. Toca un color y luego la parte. El puntico te dice qué color va.', t: 100, tipo: 'pintar', dibujo: 'compu' },
 ];
 
 /* ---------- Motor de arrastrar y soltar (mouse y dedo). Un toque selecciona, otro toque suelta. ---------- */
@@ -143,10 +206,14 @@ function montarNivel(L, cont, api) {
   if (L.tipo === 'drag') return nivelArrastrar(L, cont, api);
   if (L.tipo === 'elegir') return nivelElegir(L, cont, api);
   if (L.tipo === 'grilla') return nivelGrilla(L, cont, api);
+  if (L.tipo === 'clics') return nivelClics(L, cont, api);
+  if (L.tipo === 'puntos') return nivelPuntos(L, cont, api);
+  if (L.tipo === 'copiar') return nivelCopiar(L, cont, api);
+  if (L.tipo === 'pintar') return nivelPintar(L, cont, api);
 }
 
 function nivelArrastrar(L, cont, api) {
-  const piezasHTML = barajar(L.piezas).map((p) => `<button class="pieza" data-id="${p.id}" type="button">${p.h}</button>`).join('');
+  const piezasHTML = barajar(L.piezas).map((p) => `<button class="pieza" data-id="${p.id}" type="button">${p.h === '{ROBOT}' ? api.robot : p.h}</button>`).join('');
   let metasHTML;
   if (L.modo === 'circuito') {
     metasHTML = `<div class="circuito">
@@ -155,6 +222,8 @@ function nivelArrastrar(L, cont, api) {
       <div class="meta hueco-c" data-meta="f" style="left:61%;top:-1%"><span class="pista">${em('💡')}</span></div>
       <button class="interruptor" type="button" disabled aria-label="Interruptor"><span></span></button>
     </div>`;
+  } else if (L.modo === 'armar') {
+    metasHTML = `<div class="armar" style="--alto:${L.alto || 80}%;--altoN:${L.alto || 80}">` + L.metas.map((m) => `<div class="meta hueco-a" data-meta="${m.id}" style="left:${m.x}%;top:${m.y}%;width:${m.w}%;height:${m.h}%">${m.pista ? `<span class="pista">${m.pista}</span>` : ''}</div>`).join('') + `</div>`;
   } else {
     metasHTML = `<div class="metas ${L.modo}">` + L.metas.map((m) => `<div class="meta ${L.modo === 'fila' ? 'casilla' : 'caja'}" data-meta="${m.id}"><div class="rotulo">${m.h}</div><div class="dentro"></div></div>`).join('') + `</div>`;
   }
@@ -297,4 +366,100 @@ function nivelGrilla(L, cont, api) {
     bot.classList.remove('choca'); lista.querySelectorAll('.culpable').forEach((b) => b.classList.remove('culpable'));
     poner(L.ini[0], L.ini[1]); corriendo = false; cont.classList.remove('corriendo');
   });
+}
+
+
+/* ---------- Tocar (hacer clics) ---------- */
+function nivelClics(L, cont, api) {
+  const pos = [];
+  for (let i = 0; i < L.cuantos; i++) {
+    let x, y, k = 0;
+    do { x = 8 + Math.random() * 78; y = 10 + Math.random() * 70; k++; } while (k < 60 && pos.some(([a, b]) => Math.hypot(a - x, (b - y) * 0.7) < 20));
+    pos.push([x, y]);
+  }
+  cont.innerHTML = `<div class="cielo">${pos.map(([x, y], i) => `<button class="blanco" type="button" style="left:${x}%;top:${y}%;animation-delay:${(i * 0.37).toFixed(2)}s" aria-label="Tocar">${em(L.icono)}</button>`).join('')}</div>`;
+  let quedan = L.cuantos;
+  cont.querySelectorAll('.blanco').forEach((b) => b.addEventListener('click', () => {
+    if (b.classList.contains('listo')) return;
+    b.classList.add('listo'); api.sonar('bien'); quedan--;
+    if (!quedan) setTimeout(api.exito, 500);
+  }));
+}
+
+/* ---------- Unir los puntos en orden ---------- */
+function nivelPuntos(L, cont, api) {
+  const P = L.puntos;
+  cont.innerHTML = `<div class="puntos-zona"><svg viewBox="0 0 200 200" class="puntos-svg">
+    <g class="lineas"></g>
+    ${P.map(([x, y], i) => `<g class="punto" data-i="${i}"><circle cx="${x}" cy="${y}" r="17" class="toque"/><circle cx="${x}" cy="${y}" r="11" class="bola"/><text x="${x}" y="${y + 4.5}" text-anchor="middle">${i + 1}</text></g>`).join('')}
+  </svg><div class="premio-dibujo">${em(L.premio)}</div></div>`;
+  const lineas = cont.querySelector('.lineas');
+  let sig = 0;
+  const marcar = () => cont.querySelectorAll('.punto').forEach((g) => g.classList.toggle('siguiente', +g.dataset.i === sig));
+  marcar();
+  const linea = (a, b) => { const l = document.createElementNS('http://www.w3.org/2000/svg', 'line'); l.setAttribute('x1', a[0]); l.setAttribute('y1', a[1]); l.setAttribute('x2', b[0]); l.setAttribute('y2', b[1]); lineas.appendChild(l); };
+  cont.querySelectorAll('.punto').forEach((g) => g.addEventListener('click', () => {
+    const i = +g.dataset.i;
+    if (sig >= P.length) return;
+    if (i !== sig) { api.error(null); g.classList.remove('mal'); void g.getBoundingClientRect(); g.classList.add('mal'); return; }
+    if (i > 0) linea(P[i - 1], P[i]);
+    g.classList.add('hecho'); api.sonar('clic'); sig++;
+    marcar();
+    if (sig === P.length) {
+      if (L.cerrar) linea(P[P.length - 1], P[0]);
+      cont.querySelector('.puntos-zona').classList.add('completo'); api.sonar('bien');
+      setTimeout(api.exito, 1200);
+    }
+  }));
+}
+
+/* ---------- Copiar un dibujo en una cuadrícula ---------- */
+function nivelCopiar(L, cont, api) {
+  const N = L.modelo.length, claves = Object.keys(L.colores);
+  let color = claves.length === 1 ? claves[0] : null;
+  const estado = L.modelo.map((f) => [...f].map(() => '.'));
+  const celdas = (modelo) => L.modelo.map((f, y) => [...f].map((c, x) => `<div class="cc" data-x="${x}" data-y="${y}" style="${modelo && c !== '.' ? `background:${L.colores[c]}` : ''}"></div>`).join('')).join('');
+  cont.innerHTML = `<div class="copiar-zona">
+    <div class="cuadro modelo" style="--n:${N}">${celdas(true)}</div>
+    <div class="flecha-abajo">↓</div>
+    <div class="cuadro mio" style="--n:${N}">${celdas(false)}</div>
+    <div class="paleta-color">${claves.map((k) => `<button class="color ${k === color ? 'sel' : ''}" data-c="${k}" type="button" style="background:${L.colores[k]}" aria-label="Color"></button>`).join('')}</div></div>`;
+  const paleta = cont.querySelectorAll('.color');
+  paleta.forEach((b) => b.addEventListener('click', () => { color = b.dataset.c; paleta.forEach((x) => x.classList.toggle('sel', x === b)); api.sonar('clic'); }));
+  let listo = false;
+  cont.querySelectorAll('.mio .cc').forEach((c) => c.addEventListener('click', () => {
+    if (listo) return;
+    if (!color) { cont.querySelector('.paleta-color').classList.remove('llama'); void c.offsetWidth; cont.querySelector('.paleta-color').classList.add('llama'); return; }
+    const x = +c.dataset.x, y = +c.dataset.y;
+    estado[y][x] = estado[y][x] === color ? '.' : color;
+    c.style.background = estado[y][x] === '.' ? '' : L.colores[estado[y][x]];
+    api.sonar('clic');
+    if (estado.every((f, j) => f.join('') === L.modelo[j])) { listo = true; cont.querySelector('.mio').classList.add('igual'); api.sonar('bien'); setTimeout(api.exito, 800); }
+  }));
+}
+
+/* ---------- Pintar un objeto con pistas de color ---------- */
+function nivelPintar(L, cont, api) {
+  const D = PINTAR[L.dibujo];
+  const usados = D.zonas.map((z) => z.c);
+  const paleta = COLORES.filter((c) => usados.includes(c) || L.dibujo === 'robot');
+  cont.innerHTML = `<div class="pintar-zona">
+    <svg viewBox="${D.vb}" class="pintar-svg">
+      ${D.zonas.map((z) => `<g class="zona" data-z="${z.id}">${z.s}</g>`).join('')}
+      ${D.zonas.map((z) => `<circle class="pista-c" data-p="${z.id}" cx="${z.p[0]}" cy="${z.p[1]}" r="${z.id === 'antena' || z.id === 'ojos' ? 5 : 7}" fill="${z.c}"/>`).join('')}
+    </svg>
+    <div class="paleta-color">${paleta.map((c) => `<button class="color" data-c="${c}" type="button" style="background:${c}" aria-label="Color"></button>`).join('')}</div></div>`;
+  let color = null, faltan = D.zonas.length;
+  const bts = cont.querySelectorAll('.color');
+  bts.forEach((b) => b.addEventListener('click', () => { color = b.dataset.c; bts.forEach((x) => x.classList.toggle('sel', x === b)); api.sonar('clic'); }));
+  cont.querySelectorAll('.zona').forEach((g) => g.addEventListener('click', () => {
+    if (g.classList.contains('pintada')) return;
+    if (!color) { const p = cont.querySelector('.paleta-color'); p.classList.remove('llama'); void p.offsetWidth; p.classList.add('llama'); return; }
+    const z = D.zonas.find((x) => x.id === g.dataset.z);
+    if (z.c !== color) { api.error(null); g.classList.remove('mal'); void g.getBoundingClientRect(); g.classList.add('mal'); return; }
+    g.classList.add('pintada'); g.style.fill = color;
+    const pc = cont.querySelector(`[data-p="${z.id}"]`); if (pc) pc.remove();
+    api.sonar('bien'); faltan--;
+    if (!faltan) { cont.querySelector('.pintar-svg').classList.add('completo'); setTimeout(api.exito, 900); }
+  }));
 }

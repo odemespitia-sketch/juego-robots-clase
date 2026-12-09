@@ -259,6 +259,76 @@ td .robot{width:40px;height:40px;display:block}
 .nota{font-size:15px;color:#5b6678}
 .aviso-red{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);background:var(--mal);color:#fff;border-radius:999px;padding:6px 16px;font-weight:700;z-index:70}
 
+
+/* Armar parte por parte */
+.armar{position:relative;width:min(440px,100%,calc(50vh * 100 / var(--altoN)));aspect-ratio:100 / var(--altoN);margin:0 auto;background:#f2f6fc;border-radius:18px;border:3px solid #d4dcea}
+.hueco-a{position:absolute;display:grid;place-items:center;background:rgba(255,255,255,.7);border-radius:14px}
+.hueco-a .pista{opacity:.22;width:100%;height:100%;display:grid;place-items:center;font-size:clamp(30px,8vw,52px)}
+.hueco-a .pista .parte{width:92%;height:92%}
+.hueco-a .pieza.puesta{width:100%;height:100%;border:0;background:transparent;font-size:clamp(34px,9vw,60px)}
+.pieza .parte{width:66px;height:50px}
+.hueco-a .pieza.puesta .parte{width:96%;height:96%}
+/* Tamaños para ordenar */
+.tam{display:inline-block;width:calc(var(--s) * 38px);height:calc(var(--s) * 38px);border-radius:50%;background:var(--azul)}
+.gota{display:inline-block;width:48px;height:48px;border-radius:50%;border:3px solid var(--tinta)}
+/* Tocar estrellas */
+.cielo{position:relative;width:min(620px,100%);height:min(56vh,420px);margin:0 auto;background:linear-gradient(#1b2d6b,#3a5bb5);border-radius:20px;overflow:hidden}
+.blanco{position:absolute;transform:translate(-50%,-50%);border:0;background:none;font-size:clamp(48px,11vw,72px);padding:6px;animation:flota 2.4s ease-in-out infinite alternate;transition:transform .3s,opacity .3s}
+.blanco.listo{transform:translate(-50%,-50%) scale(1.8);opacity:0;pointer-events:none}
+@keyframes flota{from{margin-top:-6px}to{margin-top:6px}}
+/* Unir puntos */
+.puntos-zona{position:relative;width:min(420px,100%);margin:0 auto;background:#f2f6fc;border-radius:20px;border:3px solid #d4dcea}
+.puntos-svg{width:100%;display:block}
+.puntos-svg .lineas line{stroke:var(--nar);stroke-width:6;stroke-linecap:round}
+.punto{cursor:pointer}.punto .toque{fill:transparent}
+.punto .bola{fill:#fff;stroke:var(--tinta);stroke-width:3}
+.punto text{font:800 13px 'Baloo 2',sans-serif;fill:var(--tinta);pointer-events:none}
+.punto.siguiente .bola{fill:#ffd23f;animation:latido .7s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:center}
+.punto.hecho .bola{fill:var(--ok)}.punto.hecho text{fill:#fff}
+.punto.mal .bola{fill:var(--mal)}
+.premio-dibujo{position:absolute;right:10px;top:6px;font-size:54px;opacity:0;transform:scale(.4);transition:.5s}
+.puntos-zona.completo .premio-dibujo{opacity:1;transform:scale(1)}
+.puntos-zona.completo .lineas line{stroke:var(--ok)}
+/* Copiar dibujo */
+.copiar-zona{display:flex;flex-direction:column;align-items:center;gap:8px}
+.cuadro{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:4px;background:#d4dcea;padding:4px;border-radius:12px}
+.cuadro .cc{width:clamp(40px,14vw,64px);aspect-ratio:1;background:#fff;border-radius:6px}
+.cuadro.modelo .cc{width:clamp(26px,8vw,40px)}
+.cuadro.mio .cc{cursor:pointer;border:2px dashed #b9c7de}
+.cuadro.mio.igual{background:var(--ok)}
+.flecha-abajo{font-size:28px;font-weight:800;color:var(--azul);line-height:1}
+.paleta-color{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;padding:6px;border-radius:16px}
+.paleta-color.llama{animation:llama .9s 2}
+.color{width:52px;height:52px;border-radius:50%;border:3px solid var(--tinta);box-shadow:0 4px 0 var(--tinta)}
+.color.sel{outline:5px solid var(--tinta);outline-offset:3px;transform:scale(1.1)}
+/* Pintar */
+.pintar-zona{display:flex;flex-direction:column;align-items:center;gap:12px}
+.pintar-svg{width:min(320px,80vw);height:auto}
+.pintar-svg .zona{fill:#fff;stroke:var(--tinta);stroke-width:3;cursor:pointer;transition:fill .3s}
+.pintar-svg .zona.mal{animation:viga .4s}
+.pintar-svg .pista-c{stroke:#fff;stroke-width:2;pointer-events:none}
+.pintar-svg.completo{animation:salta .5s}
+/* Grupos al entrar */
+.grupos{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.gr{font:inherit;font-weight:800;font-size:26px;width:76px;height:64px;border-radius:16px;border:3px solid #d4dcea;background:#f7f9fd}
+.gr.sel{border-color:var(--nar);background:#fff4e8;transform:scale(1.06)}
+/* Saltar */
+.saltar{border:3px solid var(--tinta);background:#fff;border-radius:999px;font:inherit;font-weight:800;font-size:17px;padding:4px 14px;min-height:48px;flex:none;box-shadow:0 3px 0 var(--tinta)}
+/* Top 10 */
+.top10{position:fixed;left:8px;top:96px;z-index:30;width:200px;background:rgba(15,58,130,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);color:#fff;border-radius:18px;padding:8px;font-size:14px;transition:transform .25s}
+.top10 h3{margin:0 0 4px;font-size:16px;display:flex;align-items:center;justify-content:space-between;gap:6px}
+.top10 ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px}
+.top10 li{display:grid;grid-template-columns:20px 26px 1fr auto;align-items:center;gap:4px;background:rgba(255,255,255,.12);border-radius:10px;padding:2px 6px 2px 4px}
+.top10 li.soy{background:rgba(255,138,31,.85)}
+.top10 li .robot{width:26px;height:26px;background:#fff;border-radius:7px}
+.top10 li .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+.top10 li b{color:#ffd23f}.top10 li.soy b{color:#fff}
+.top10 .cerrar{border:0;background:rgba(255,255,255,.2);color:#fff;border-radius:8px;width:30px;height:30px;font-size:16px}
+.abrir-top{position:fixed;left:0;top:110px;z-index:30;border:0;border-radius:0 14px 14px 0;background:rgba(15,58,130,.75);color:#fff;font:inherit;font-weight:800;padding:8px 10px 8px 6px;display:none;align-items:center;gap:4px;min-height:48px}
+.top10.cerrado{transform:translateX(-230px)}
+.top10.cerrado + .abrir-top{display:flex}
+@media (min-width:1100px){.con-top .mesa,.con-top .mapa,.con-top .centro{margin-left:max(220px,calc((100% - 1000px)/2))}}
+
 @keyframes tiembla{20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)}}
 @keyframes baila{from{transform:translateY(0) rotate(-4deg)}to{transform:translateY(-8px) rotate(4deg)}}
 @keyframes latido{from{transform:scale(.9)}to{transform:scale(1.1)}}
