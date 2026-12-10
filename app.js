@@ -335,8 +335,8 @@ function capaPausa(si) {
   if (!si && c) c.remove();
 }
 
-// Misión extra de recompensa: se desbloquea con el 98% de los puntos posibles de la ruta.
-const UMBRAL_EXTRA = 0.98;
+// Misión extra de recompensa: se desbloquea con el 70% de los puntos posibles de la ruta.
+const UMBRAL_EXTRA = 0.70;
 const puntosMaxDe = (j) => maxDe(j) * 200;
 function pantallaCompleto() {
   const yo = yoFila();
